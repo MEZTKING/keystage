@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keystage</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<style>
+/* VOICE  a serious instrument: a hardware workstation you sit at, quiet panel, bright keys
+   IDEA   the page behaves like a synth workstation: transport bar, sound rack of knobs, keybed, sequencer screen
+   PICTURE the 88-key keybed itself, lit as you play, with the PC keys printed on the keys they trigger
+   COLOUR graphite housing, ivory and ebony keys, vermilion for record and active, ice blue for the screen
+   TYPE   Archivo throughout, wide and heavy for the name and the position display
+   LAYOUT transport across the top, rack, keybed, then track list beside the piano roll; stacks below 760px */
+@font-face{font-family:Archivo;font-style:normal;font-weight:400 800;font-stretch:62% 125%;src:url(fonts/archivo.woff2) format("woff2")}
+:root{color-scheme:dark;--bg:#111216;--pn:#191b21;--pn2:#22252d;--ln:#323641;--ink:#eeede8;--mu:#a3a6b0;--acc:#ff5a36;--ice:#8ab4ff;--wk:30px;--bw:19px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;user-select:none;-webkit-user-select:none;background:var(--bg);color:var(--ink);font:15px/1.4 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px max(16px,2vw);background:#0a0b0e;border-bottom:1px solid var(--ln)}
+.brand{font-weight:800;font-stretch:118%;font-size:21px;letter-spacing:-.02em;margin-right:6px}
+.brand b{color:var(--acc)}
+.song{font-size:14px;color:var(--mu);max-width:180px;cursor:pointer;background:none;border:0;padding:4px 2px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px}
+input[type=text],input[type=number],input.tn{user-select:text;-webkit-user-select:text}
+#da .db h3{margin:4px 0 0;font-size:15px}
+.grp-t{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tb{height:44px;min-width:44px;padding:0 10px;border-radius:10px;background:var(--pn2);border:1px solid var(--ln);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px}
+.tb:hover{border-color:#4b505d}
+.tb svg{width:20px;height:20px;fill:currentColor}
+.tb.on{background:#2e3443;border-color:var(--ice);color:#dbe7ff}
+#rec.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#rec svg{fill:var(--acc)}
+#rec.on svg{fill:#fff}
+#play.on{background:#24402f;border-color:#6fdc9a;color:#dfffe9}
+.lcd{background:#0b1220;border:1px solid #23324d;border-radius:10px;padding:3px 12px;color:var(--ice);font-variant-numeric:tabular-nums;line-height:1.1;min-width:122px}
+.lcd b{display:block;font-size:22px;font-stretch:112%;font-weight:700}
+.lcd span{font-size:13px;color:#7f9bd0}
+.num{display:inline-flex;align-items:center;gap:6px;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:0 4px 0 10px;height:44px;font-size:13px;color:var(--mu)}
+.num input{width:58px;height:34px;border:0;background:#0d0f13;border-radius:6px;padding:0 6px;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.tap{height:34px;border:0;border-radius:6px;background:#2c303a;padding:0 10px;font-size:14px}
+.tap:hover{background:#373c48}
+.num select{height:34px;border:0;background:#0d0f13;border-radius:6px;font-size:16px;padding:0 4px}
+.sp{flex:1}
+#meter{width:72px;height:30px;background:#06070a;border-radius:6px;border:1px solid var(--ln)}
+.tb.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;padding:0 16px}
+.rack{background:var(--pn);padding:12px max(16px,2vw) 14px;border-bottom:1px solid var(--ln)}
+.rh{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
+.tabs{display:flex;background:#0e0f13;border-radius:10px;padding:3px;border:1px solid var(--ln)}
+.tabs button{border:0;background:none;height:36px;padding:0 14px;border-radius:7px;color:var(--mu);font-weight:600}
+.tabs button.on{background:var(--pn2);color:var(--ink)}
+.rh h2{margin:0;font-size:18px;font-weight:700;font-stretch:110%}
+.rh small{color:var(--mu);font-size:13px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;scrollbar-width:thin}
+.chip{flex:none;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--ln);background:var(--pn2);font-size:14px;white-space:nowrap}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.groups{display:flex;flex-wrap:wrap;gap:8px}
+.grp{background:var(--pn2);border:1px solid var(--ln);border-radius:12px;padding:6px 8px 8px}
+.grp h3{margin:0 0 2px 4px;font-size:13px;font-weight:600;color:var(--mu)}
+.kn{display:flex;flex-wrap:wrap;gap:2px;align-items:flex-start}
+.knob{width:70px;display:flex;flex-direction:column;align-items:center;cursor:ns-resize;touch-action:none;border-radius:8px;padding:2px 0;user-select:none}
+.knob:hover .kv{color:var(--ink)}
+.knob svg{width:44px;height:44px;display:block}
+.kv{font-size:13px;font-variant-numeric:tabular-nums;color:#cfd0d6;white-space:nowrap}
+.kl{font-size:13px;color:var(--mu);white-space:nowrap;max-width:70px;overflow:hidden;text-overflow:ellipsis}
+.fs{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mu);padding:4px 4px 0;width:108px}
+.fs select{height:36px;border-radius:8px;border:1px solid var(--ln);background:#121419;font-size:15px;padding:0 6px;color:var(--ink)}
+.prs{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.prs select,.fld{height:38px;border-radius:8px;border:1px solid var(--ln);background:#121419;font-size:15px;padding:0 8px;color:var(--ink)}
+.sb{height:38px;padding:0 12px;border-radius:8px;border:1px solid var(--ln);background:var(--pn2);font-size:14px}
+.sb:hover{border-color:#4b505d}
+.sb.on{border-color:var(--ice);color:#dbe7ff;background:#2a3140}
+.kb{background:linear-gradient(#1d1f26,#131418);padding:10px max(16px,2vw) 16px}
+.strip{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:10px;font-size:14px;color:var(--mu)}
+.strip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.st{display:flex;align-items:center;gap:6px}
+.st .sb{width:38px;padding:0}
+.led{display:inline-block;width:10px;height:10px;border-radius:50%;background:#3a3d46;margin-right:4px}
+.led.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.dmap{font-size:13px;color:var(--mu);margin:-4px 0 8px}
+.keywrap{overflow-x:auto;background:#09090b;border-radius:12px;padding:10px 10px 0;box-shadow:inset 0 2px 10px #000;scrollbar-width:thin}
+.keys{position:relative;height:200px;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 auto}
+.keys:before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:#7d1e10;z-index:3;border-radius:2px}
+.wk{position:absolute;top:0;width:var(--wk);height:100%;background:linear-gradient(#fcfaf4,#f1ecdf 82%,#ddd6c6);border:1px solid #8f8a7f;border-top:0;border-radius:0 0 6px 6px;box-shadow:inset 0 -7px 0 #d9d2c1}
+.wk.mp{background:linear-gradient(#fffaf0,#f6ecd6 82%,#e3d6bb)}
+.wk.on{background:linear-gradient(#ffe3da,#ffb49c);box-shadow:inset 0 -2px 0 #d98b75}
+.bk{position:absolute;top:0;width:var(--bw);height:62%;background:linear-gradient(90deg,#1b1b20,#34343b 45%,#151518);border-radius:0 0 4px 4px;z-index:2;box-shadow:inset 0 -8px 0 #2a2a30,0 3px 4px rgba(0,0,0,.55)}
+.bk.on{background:linear-gradient(90deg,#c8391a,#ff7a57 45%,#b9341a);box-shadow:inset 0 -3px 0 #8f2812}
+.lab{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:13px;font-weight:700;color:#57534a;pointer-events:none}
+.bk .lab{color:#d8d8de;bottom:8px}
+.nm{position:absolute;left:0;right:0;bottom:34px;text-align:center;font-size:13px;color:#6b6558;pointer-events:none}
+.wk.sc:after,.bk.sc:after{content:"";position:absolute;left:50%;top:14px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--ice);pointer-events:none}
+.arr{display:grid;grid-template-columns:270px minmax(0,1fr);border-top:1px solid var(--ln);background:var(--bg)}
+.tl{background:var(--pn);border-right:1px solid var(--ln);display:flex;flex-direction:column}
+.tlh{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--ln)}
+.tlh h2{margin:0;font-size:16px}
+#trks{overflow:auto;max-height:460px}
+.trk{display:grid;grid-template-columns:6px minmax(0,1fr) auto;gap:4px 8px;padding:8px 10px 8px 0;border-bottom:1px solid #262931;cursor:pointer}
+.trk.sel{background:#262a34}
+.trk i{grid-row:1/3;border-radius:0 4px 4px 0}
+.trk input.tn{border:0;background:none;font-weight:600;font-size:15px;padding:2px 0;width:100%}
+.trk input.tn:focus{background:#111}
+.trk small{color:var(--mu);font-size:13px;grid-column:2}
+.tc{display:flex;gap:4px;align-items:center;grid-row:1/3;grid-column:3}
+.tc button{width:32px;height:32px;border-radius:7px;border:1px solid var(--ln);background:#1a1c22;font-size:13px;font-weight:700;color:var(--mu)}
+.tc button.m.on{background:#5a4a1d;color:#ffd970;border-color:#8a7330}
+.tc button.s.on{background:#1f3d5a;color:#a8d3ff;border-color:#3e6c9a}
+.tv{width:100%;grid-column:2;accent-color:var(--ice);height:20px}
+.ed{display:flex;flex-direction:column}
+.rtb{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 10px;background:var(--pn);border-bottom:1px solid var(--ln);font-size:13px;color:var(--mu)}
+.rtb select{height:36px;border-radius:8px;border:1px solid var(--ln);background:#121419;font-size:15px;padding:0 6px;color:var(--ink)}
+.rtb .sb{height:36px}
+.rtb input[type=range]{width:90px;accent-color:var(--acc)}
+.rollbox{position:relative;height:440px;touch-action:none}
+#roll{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:default}
+.hint{position:absolute;right:12px;bottom:10px;font-size:13px;color:#9a9ea8;pointer-events:none;text-align:right}
+dialog{background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:16px;padding:0;max-width:min(720px,94vw);width:720px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--ln)}
+.dh h2{margin:0;font-size:22px;font-stretch:112%}
+.db{padding:14px 18px 18px;display:grid;gap:14px}
+fieldset{border:1px solid var(--ln);border-radius:12px;padding:10px 14px 14px;margin:0;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+legend{font-weight:700;padding:0 6px}
+.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu)}
+.f select,.f input[type=number],.f input[type=text]{height:40px;border-radius:8px;border:1px solid var(--ln);background:#121419;font-size:16px;padding:0 8px;color:var(--ink)}
+.ck{display:flex;align-items:center;gap:6px;font-size:14px;height:40px}
+.ck input{width:18px;height:18px;accent-color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+.note{font-size:13px;color:var(--mu);margin:0}
+#xstat{min-height:20px;margin:0;color:var(--ice)}
+.help{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 24px;font-size:14px}
+.help div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #2a2d35}
+kbd{background:#0d0e12;border:1px solid var(--ln);border-bottom-width:2px;border-radius:5px;padding:0 6px;font:13px Archivo,sans-serif;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#f2efe7;color:#16171b;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+#toast.on{opacity:1}
+#toast button{margin-left:10px;border:0;background:#16171b;color:#fff;border-radius:6px;padding:4px 10px;pointer-events:auto}
+/* app shell: the window is the frame, the piano roll takes the spare height */
+html,body{height:100%}
+body{display:flex;flex-direction:column;overflow-y:auto}
+.top,.rack,.kb{flex:none}
+.rack{max-height:38vh;overflow-y:auto}
+@media(max-width:1420px){.brand{display:none}.top{gap:6px}.tb{height:40px;min-width:40px;padding:0 8px}.num{height:40px}.lcd{min-width:104px}.lcd b{font-size:19px}#meter{width:52px}.song{max-width:120px}}
+body.rackc .rack .chips,body.rackc .rack .groups{display:none}
+body.rackc .rack .rh{margin-bottom:0}
+.keys{height:clamp(100px,16vh,190px)}
+.arr{flex:1 1 auto;min-height:260px}
+.tl,.ed{min-height:0}
+#trks{flex:1;max-height:none;min-height:0}
+.rollbox{flex:1 1 auto;height:auto;min-height:200px}
+.loopr{font-size:13px;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.arr{grid-template-columns:minmax(0,1fr)}.tl{border-right:0}#trks{max-height:260px}.rollbox{height:360px}.lcd{min-width:0}.brand{width:100%}#meter{display:none}}
+@media(max-width:480px){:root{--wk:34px;--bw:22px}.keys{height:170px}.knob{width:58px}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Key<b>stage</b></div><button class="song" id="song" title="Rename or save the song"></button>
+  <div class="grp-t">
+    <button class="tb" id="home" title="Return to start (Home)" aria-label="Return to start"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="tb" id="play" title="Play / stop (Enter)" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
+    <button class="tb" id="stop" title="Stop (Enter)" aria-label="Stop"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
+    <button class="tb" id="rec" title="Record (Shift+Enter)" aria-label="Record"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg></button>
+  </div>
+  <div class="lcd" aria-live="off"><b id="pos">1.1.1</b><span id="clock">0:00.0</span></div>
+  <div class="num"><label for="bpm">BPM</label> <input id="bpm" type="number" min="30" max="300" step="1" value="96"><button class="tap" id="tap" title="Tap tempo: click in time with the beat">Tap</button></div>
+  <label class="num">Time <select id="sig"><option value="4">4/4</option><option value="3">3/4</option><option value="5">5/4</option><option value="6">6/4</option><option value="7">7/4</option></select></label>
+  <div class="grp-t">
+    <button class="tb" id="metro" title="Metronome" aria-label="Metronome"><svg viewBox="0 0 24 24"><path d="M9 3h6l4 18H5zm1.6 2L7.5 19h9l-1.2-5.4-3.6 3.2-1.3-1.5 4.4-3.9L13.4 5z"/></svg></button>
+    <button class="tb" id="cin" title="Count-in one bar before recording">Count-in</button>
+    <button class="tb" id="loop" title="Loop the marked region (Shift-drag the ruler to set)" aria-label="Loop"><svg viewBox="0 0 24 24"><path d="M7 7h10V4l4 4-4 4V9H7a3 3 0 0 0-3 3H2a5 5 0 0 1 5-5zm10 10H7v3l-4-4 4-4v3h10a3 3 0 0 0 3-3h2a5 5 0 0 1-5 5z"/></svg><span id="loopr" class="loopr"></span></button>
+  </div>
+  <div class="grp-t">
+    <button class="tb" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M12 5a8 8 0 0 1 8 8h-2a6 6 0 0 0-10.2-4.2L10 11H3V4l2.4 2.4A8 8 0 0 1 12 5z"/></svg></button>
+    <button class="tb" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M12 5a8 8 0 0 0-8 8h2a6 6 0 0 1 10.2-4.2L14 11h7V4l-2.4 2.4A8 8 0 0 0 12 5z"/></svg></button>
+  </div>
+  <span class="sp"></span>
+  <canvas id="meter" width="180" height="60" aria-label="Output level"></canvas>
+  <button class="tb" id="audb" title="Audio and MIDI settings (Ctrl+,)" aria-label="Audio and MIDI settings"><svg viewBox="0 0 24 24"><path d="M5 3h2v6h2v2H3V9h2zm0 10h2v8H5zm6-10h2v10h2v2H9v-2h2zm0 14h2v4h-2zm6-14h2v2h2v2h-6V5h2zm0 6h2v12h-2z"/></svg></button>
+  <button class="tb" id="helpb" title="Shortcuts and help" aria-label="Help"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1 15v2h2v-2zm1-12a4 4 0 0 0-4 4h2a2 2 0 1 1 3 1.7c-1.2.7-2 1.6-2 3.3h2c0-1 .4-1.4 1.1-1.9A4 4 0 0 0 12 5z"/></svg></button>
+  <button class="tb pri" id="expb">Export</button>
+</header>
+
+<section class="rack" aria-label="Sound rack">
+  <div class="rh">
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="sound" role="tab">Sound</button>
+      <button data-tab="fx" role="tab">Effects</button>
+      <button data-tab="play" role="tab">Play</button>
+    </div>
+    <h2 id="rtitle">Grand Piano</h2><small id="rsub">on track 1</small>
+    <span class="sp"></span>
+    <div class="prs" id="prs">
+      <select id="upre" aria-label="My presets"></select>
+      <button class="sb" id="psave">Save preset</button>
+      <button class="sb" id="pdel">Delete</button>
+      <button class="sb" id="prand" title="Randomise a few parameters of this sound">Vary</button>
+    </div>
+    <button class="sb" id="rackt" aria-expanded="true" aria-controls="groups">Hide rack</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="groups" id="groups"></div>
+</section>
+
+<section class="kb" aria-label="Keyboard">
+  <div class="strip">
+    <span class="st">Octave <button class="sb" id="octd" aria-label="Octave down">−</button><b id="octv">C3</b><button class="sb" id="octu" aria-label="Octave up">+</button></span>
+    <span class="st">Velocity <button class="sb" id="veld" aria-label="Velocity down">−</button><b id="velv">96</b><button class="sb" id="velu" aria-label="Velocity up">+</button></span>
+    <span><span class="led" id="susl"></span>Sustain <kbd>Space</kbd></span>
+    <span id="modes"></span>
+    <span id="midis">MIDI: checking</span>
+    <span class="sp"></span>
+    <span>Playing <b id="kbtr">Grand Piano</b></span>
+  </div>
+  <div class="dmap" id="dmap" hidden></div>
+  <div class="keywrap" id="kw"><div class="keys" id="keys"></div></div>
+</section>
+
+<section class="arr" aria-label="Arrangement">
+  <div class="tl">
+    <div class="tlh"><h2>Tracks</h2><button class="sb" id="addt">Add track</button></div>
+    <div id="trks"></div>
+  </div>
+  <div class="ed">
+    <div class="rtb">
+      Grid <select id="grid"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25" selected>1/16</option><option value="0.125">1/32</option><option value="1/3">1/8T</option><option value="1/6">1/16T</option></select>
+      <button class="sb on" id="snap">Snap</button>
+      <button class="sb" id="qz" title="Quantize the selected notes, or the whole track">Quantize</button>
+      <button class="sb" id="dup" title="Duplicate selection after itself (Ctrl+D)">Duplicate</button>
+      <button class="sb" id="tup" title="Selection up a semitone">+1</button><button class="sb" id="tdn" title="Selection down a semitone">−1</button>
+      <label class="st">Velocity <input type="range" id="nvel" min="1" max="127" value="96"></label>
+      <button class="sb on" id="ghost" title="Show other tracks' notes faintly">Ghosts</button>
+      <button class="sb" id="zo" aria-label="Zoom out">−</button><button class="sb" id="zi" aria-label="Zoom in">+</button>
+      <button class="sb" id="clr">Clear track</button>
+    </div>
+    <div class="rollbox"><canvas id="roll"></canvas><div class="hint">Double-click to add · drag to move · drag the end to resize · right-click to delete · Shift-drag ruler sets loop · Alt+wheel row height</div></div>
+  </div>
+</section>
+
+<dialog id="dx">
+  <div class="dh"><h2>Export</h2><button class="sb" data-close>Close</button></div>
+  <div class="db">
+    <label class="f">Project name <input type="text" id="xname" value="Untitled song"></label>
+    <fieldset><legend>Song</legend>
+      <label class="f">Range <select id="xrange"><option value="song">Whole song</option><option value="loop">Loop region</option></select></label>
+      <label class="f">Format <select id="xfmt"><option value="wav">WAV</option><option value="mp3">MP3</option></select></label>
+      <label class="f">Sample rate <select id="xsr"><option>44100</option><option selected>48000</option><option>96000</option></select></label>
+      <label class="f">Bit depth <select id="xbits"><option value="16">16-bit</option><option value="24" selected>24-bit</option><option value="32">32-bit float</option></select></label>
+      <label class="f">MP3 bitrate <select id="xkbps"><option>192</option><option>256</option><option selected>320</option></select></label>
+      <label class="f">Tail (s) <input type="number" id="xtail" min="0" max="20" step="0.5" value="2.5"></label>
+      <label class="ck"><input type="checkbox" id="xnorm" checked> Normalise to −1 dBFS</label>
+      <div class="row"><button class="tb pri" id="xmix">Export mix</button><button class="tb" id="xstems">Export stems</button><button class="tb" id="xmidi">Export MIDI</button></div>
+    </fieldset>
+    <fieldset><legend>One-shot sample of the current sound</legend>
+      <label class="f">Note <select id="snote"></select></label>
+      <label class="f">Hold (s) <input type="number" id="shold" min="0.05" max="20" step="0.05" value="1.5"></label>
+      <label class="f">Velocity <input type="number" id="svel" min="1" max="127" value="100"></label>
+      <label class="ck"><input type="checkbox" id="sdry"> Dry (no effects)</label>
+      <label class="ck"><input type="checkbox" id="smulti"> Every C from C1 to C7</label>
+      <div class="row"><button class="tb pri" id="xsamp">Export sample</button><button class="tb" id="xaud">Audition</button></div>
+    </fieldset>
+    <fieldset><legend>Project</legend>
+      <div class="row"><button class="tb" id="psv">Save song</button><button class="tb" id="psva">Save as…</button>
+      <button class="tb" id="popb">Open song…</button><input type="file" id="pop" accept=".ksproj,.json,application/json" hidden>
+      <button class="tb" id="mimpb">Import MIDI file…</button><input type="file" id="mimp" accept=".mid,.midi,audio/midi" hidden>
+      <button class="tb" id="pnew">New song</button></div>
+    </fieldset>
+    <p class="note" id="xnote"></p><p class="note" id="ver"></p>
+    <p id="xstat" role="status"></p>
+  </div>
+</dialog>
+
+<dialog id="dh">
+  <div class="dh"><h2>Playing and shortcuts</h2><button class="sb" data-close>Close</button></div>
+  <div class="db">
+    <div class="help">
+      <div><span>Lower octave</span><kbd>Z S X D C V G B H N J M , L . ; /</kbd></div>
+      <div><span>Upper octave</span><kbd>Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P [ = ]</kbd></div>
+      <div><span>Octave down / up</span><kbd>← →</kbd></div>
+      <div><span>Velocity down / up</span><kbd>↓ ↑</kbd></div>
+      <div><span>Sustain pedal</span><kbd>Space</kbd></div>
+      <div><span>Play / stop</span><kbd>Enter</kbd></div>
+      <div><span>Record</span><kbd>Shift+Enter</kbd></div>
+      <div><span>Back to start</span><kbd>Home</kbd></div>
+      <div><span>Undo / redo</span><kbd>Ctrl+Z / Ctrl+Shift+Z</kbd></div>
+      <div><span>Delete selected notes</span><kbd>Delete</kbd></div>
+      <div><span>Select all notes in track</span><kbd>Ctrl+A</kbd></div>
+      <div><span>Duplicate selection</span><kbd>Ctrl+D</kbd></div>
+      <div><span>Save song / save as</span><kbd>Ctrl+S / Ctrl+Shift+S</kbd></div>
+      <div><span>New / open song</span><kbd>Ctrl+N / Ctrl+O</kbd></div>
+      <div><span>Import MIDI file</span><kbd>Ctrl+I</kbd></div>
+      <div><span>Export window</span><kbd>Ctrl+E</kbd></div>
+      <div><span>Audio and MIDI settings</span><kbd>Ctrl+,</kbd></div>
+      <div><span>Full screen</span><kbd>F11</kbd></div>
+      <div><span>All sound off</span><kbd>Esc</kbd></div>
+      <div><span>Knob fine adjust</span><kbd>Shift+drag</kbd></div>
+      <div><span>Knob reset</span><kbd>Double-click</kbd></div>
+    </div>
+    <p class="note">Click a key near its front edge to play louder, near the back to play softer. A USB or Bluetooth MIDI keyboard works too; it is picked up as soon as it is plugged in. Pick the track you want to play in the track list; the rack edits that track's sound. Your session is kept automatically between launches; use Save (Ctrl+S) to keep songs as .ksproj files you can back up, share and double-click to open.</p>
+  </div>
+</dialog>
+
+<dialog id="da">
+  <div class="dh"><h2>Audio and MIDI</h2><button class="sb" data-close>Close</button></div>
+  <div class="db">
+    <label class="f">Output device <select id="aout"></select></label>
+    <label class="f">Latency <select id="alat"><option value="interactive">Lowest, for playing live</option><option value="balanced">Balanced</option><option value="playback">Safest, fewer dropouts on slow PCs</option></select></label>
+    <label class="f">Engine sample rate <select id="asr"><option value="auto">Match the output device</option><option value="44100">44100 Hz</option><option value="48000">48000 Hz</option></select></label>
+    <p class="note" id="ainfo"></p>
+    <div class="row"><button class="tb" id="atest">Play test note</button><button class="tb" id="arescan">Rescan devices</button></div>
+    <h3>MIDI inputs</h3>
+    <p class="note" id="amidi">Checking…</p>
+    <p class="note">Plug in a MIDI keyboard at any time; it is picked up automatically. Notes, velocity and the sustain pedal are used.</p>
+  </div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script src="app.js"></script>
+
+</body>
+</html>

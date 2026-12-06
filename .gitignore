@@ -1,0 +1,4 @@
+node_modules/
+dist/
+*.zip
+build/uninstall-files.nsh
