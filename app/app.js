@@ -684,10 +684,10 @@ function saveProject(as){if(saving)return saving;return saving=(async()=>{try{
 async function confirmDiscard(){if(!KS||savedSig===null||projSig()===savedSig)return true;const r=await KS.confirmDiscard();if(r==='save')return await saveProject();return r==='discard'}
 async function openText(o){let data;try{data=JSON.parse(o.text)}catch(e){toast('That file is not a Keystage song');return}
  if(!isObj(data)||!Array.isArray(data.tracks)){toast('That file is not a Keystage song');return}
- const back=snap(),meta={name:S.name,fx:S.fx,perf:S.perf,oct:S.oct,vel:S.vel,metro:S.metro,countIn:S.countIn,head:S.head};
+ const back=snap(),undoBack=back,meta={name:S.name,fx:S.fx,perf:S.perf,oct:S.oct,vel:S.vel,metro:S.metro,countIn:S.countIn,head:S.head};
  if(T.on)stop();panic();if(!load(data)){toast('That song has no usable tracks');return}
  let p=null;if(KS&&o.token){try{p=await KS.acceptOpen(o.token)}catch(e){p=null}if(!p){Object.assign(S,JSON.parse(back),meta);afterLoad();toast('Could not open that song');return}}
- projPath=p;if(p)S.name=baseName(p);else if(o.name)S.name=baseName(o.name);clearUndo();afterLoad();markSaved();toast('Opened '+S.name)}
+ projPath=p;if(p)S.name=baseName(p);else if(o.name)S.name=baseName(o.name);afterReplace(undoBack);afterLoad();markSaved();toast('Opened '+S.name)}
 async function openProject(){if(!await confirmDiscard())return;if(KS){let r;try{r=await KS.openProject()}catch(e){toast(errMsg(e));return}if(r)await openText(r)}else $('#pop').click()}
 async function importMidiBytes(u8,fname){try{const m=midiParse(u8);if(!m.tracks.length)throw Error('it has no notes');
  const room=MAXTR-S.tracks.length;if(room<=0)throw Error('this song already has '+MAXTR+' tracks');if(T.on)stop();pushUndo();
@@ -697,8 +697,9 @@ async function importMidiBytes(u8,fname){try{const m=midiParse(u8);if(!m.tracks.
  if(S.loop.on&&songEnd()>S.loop.b){S.loop.on=false;toast('Loop turned off so the whole song plays')}
  afterLoad();stat('Imported '+Math.min(room,m.tracks.length)+' track'+(m.tracks.length>1?'s':'')+' from '+fname+(m.tracks.length>room?' (the rest did not fit)':''))}catch(err){stat('Could not import: '+errMsg(err))}}
 async function importMidi(){if(KS){let r;try{r=await KS.openMidi()}catch(e){stat(errMsg(e));return}if(r)importMidiBytes(new Uint8Array(r.data),r.name)}else $('#mimp').click()}
-async function newProject(){if(!await confirmDiscard())return;if(T.on)stop();panic();S.tracks=[mkTrack(FACTORY[0],'Piano')];S.sel=0;S.name='Untitled song';S.loop={on:true,a:0,b:16};S.head=0;projPath=null;
- if(KS){try{await KS.newDoc()}catch{}}clearUndo();afterLoad();markSaved();stat('New song started.')}
+function afterReplace(back){if(KS)clearUndo();else{UND.push(back);if(UND.length>120)UND.shift();RED.length=0;lastU=0}}
+async function newProject(){if(!await confirmDiscard())return;if(T.on)stop();panic();const back=snap();S.tracks=[mkTrack(FACTORY[0],'Piano')];S.sel=0;S.name='Untitled song';S.loop={on:true,a:0,b:16};S.head=0;projPath=null;
+ if(KS){try{await KS.newDoc()}catch{}}afterReplace(back);afterLoad();markSaved();stat(KS?'New song started.':'New song started. Undo brings the previous one back.')}
 $('#psv').onclick=()=>saveProject();$('#psva').onclick=()=>saveProject(true);$('#popb').onclick=openProject;$('#mimpb').onclick=importMidi;
 $('#pop').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)openText({text:await f.text(),name:f.name})};
 $('#mimp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importMidiBytes(new Uint8Array(await f.arrayBuffer()),f.name)};
