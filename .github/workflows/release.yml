@@ -1,0 +1,96 @@
+# Builds Keystage on Windows.
+# - Push a tag like v1.0.1 (matching "version" in package.json): builds, smoke-tests and publishes a GitHub Release
+#   with the installer and the portable exe attached.
+# - Run it by hand from the Actions tab: builds and smoke-tests, and keeps the exe files as a downloadable artifact.
+name: Build and release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Read version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "version=$v" >> $env:GITHUB_OUTPUT
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {
+            throw "Tag $env:GITHUB_REF_NAME does not match package.json version $v"
+          }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build portable exe and app folder
+        run: npx electron-builder --win portable --x64 --publish never
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          node build/make-filelist.js
+          $nsis = @("${env:ProgramFiles(x86)}\NSIS\makensis.exe", "$env:ProgramFiles\NSIS\makensis.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $nsis) { choco install nsis -y --no-progress; $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
+          Push-Location build
+          & $nsis "-DVERSION=${{ steps.ver.outputs.version }}" installer.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+          Pop-Location
+
+      - name: Smoke test (app starts and keeps running on Windows)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\win-unpacked\Keystage.exe" -PassThru
+          Start-Sleep -Seconds 20
+          if ($p.HasExited) { throw "Keystage exited early with code $($p.ExitCode)" }
+          $n = (Get-Process -Name Keystage -ErrorAction SilentlyContinue).Count
+          Write-Host "Keystage is running ($n processes)"
+          Stop-Process -Name Keystage -Force
+
+      - name: Smoke test (installer installs and uninstalls silently)
+        shell: pwsh
+        run: |
+          $setup = "dist\Keystage-Setup-${{ steps.ver.outputs.version }}.exe"
+          $dir = "$env:LOCALAPPDATA\Programs\Keystage"
+          Start-Process -FilePath $setup -ArgumentList '/S' -Wait
+          if (-not (Test-Path "$dir\Keystage.exe")) { throw "Installer did not put Keystage.exe in $dir" }
+          Start-Process -FilePath "$dir\Uninstall Keystage.exe" -ArgumentList '/S' -Wait
+          # the NSIS uninstaller re-launches itself from a temp folder, so wait for the files to go
+          for ($i = 0; $i -lt 30 -and (Test-Path "$dir\Keystage.exe"); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path "$dir\Keystage.exe") { throw "Uninstaller left Keystage.exe behind" }
+          Write-Host "Install and uninstall OK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Keystage-${{ steps.ver.outputs.version }}-windows
+          path: |
+            dist/Keystage-Setup-*.exe
+            dist/Keystage-*-portable.exe
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Keystage ${{ steps.ver.outputs.version }}
+          files: |
+            dist/Keystage-Setup-*.exe
+            dist/Keystage-*-portable.exe
+          body: |
+            **Keystage-Setup-${{ steps.ver.outputs.version }}.exe** installs for your user only (no admin rights needed).
+            **Keystage-${{ steps.ver.outputs.version }}-portable.exe** runs without installing.
+
+            The files are not code-signed, so Windows SmartScreen may warn the first time: choose "More info", then "Run anyway".
