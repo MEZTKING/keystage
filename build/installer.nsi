@@ -9,7 +9,7 @@ SetCompressor /SOLID lzma
 
 !define APP "Keystage"
 !ifndef VERSION
-  !define VERSION "1.0.1"
+  !define VERSION "1.1.0"
 !endif
 !define EXE "Keystage.exe"
 !define UNEXE "Uninstall Keystage.exe"
@@ -52,6 +52,7 @@ Var SM
 
 ; Waits until Keystage.exe in DIR is not running (a running exe cannot be opened for writing).
 !macro WaitNotRunning DIR
+  StrCpy $8 0
   ${Do}
     ${IfNot} ${FileExists} "${DIR}\${EXE}"
       ${Break}
@@ -61,6 +62,14 @@ Var SM
     ${IfNot} ${Errors}
       FileClose $9
       ${Break}
+    ${EndIf}
+    ; a silent update waits up to 20 s for Keystage to finish closing
+    ${If} ${Silent}
+      IntOp $8 $8 + 1
+      ${If} $8 < 40
+        Sleep 500
+        ${Continue}
+      ${EndIf}
     ${EndIf}
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Keystage is running. Close it, then press Retry." /SD IDCANCEL IDRETRY +2
     Quit
@@ -123,6 +132,14 @@ Section "Keystage" SecMain
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   WriteRegDWORD HKCU "${UNKEY}" "EstimatedSize" $0
+
+  ; started by the in-app updater: open Keystage again once installed
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/RELAUNCH" $R1
+  ${IfNot} ${Errors}
+    Exec '"$INSTDIR\${EXE}"'
+  ${EndIf}
 SectionEnd
 
 Function un.onInit

@@ -150,6 +150,22 @@ body.rackc .rack .rh{margin-bottom:0}
 #trks{flex:1;max-height:none;min-height:0}
 .rollbox{flex:1 1 auto;height:auto;min-height:200px}
 .loopr{font-size:13px;font-variant-numeric:tabular-nums}
+.tlb{display:flex;gap:6px}
+.sb.acc{border-color:var(--acc);color:#ffc2b2}
+.sb.acc:hover{background:#3a2621}
+.mv input{width:110px;accent-color:var(--acc)}
+#mvolv{min-width:64px;font-weight:600}
+#pcat{max-width:170px}
+.rtb #swing{max-width:132px}
+@media(max-width:1420px){#midis{display:none}.rtb{gap:6px}.rtb .lbl{display:none}.rtb input[type=range]{width:72px}.rtb .sb{padding:0 9px}}
+.tc button.more{font-size:18px;line-height:1}
+.menu{position:fixed;z-index:60;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:6px;display:flex;flex-direction:column;min-width:200px;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+.menu>button{height:36px;padding:0 12px;text-align:left;border:0;background:none;border-radius:6px;font-size:14px}
+.menu>button:hover:not([disabled]),.menu>button:focus-visible{background:#2e3443}
+.menu>button[disabled]{opacity:.4;cursor:default}
+.menu .sw{display:flex;gap:6px;padding:8px 10px;border-block:1px solid var(--ln);margin:4px 0}
+.menu .sw button{width:22px;height:22px;border-radius:50%;border:2px solid rgba(0,0,0,.4);padding:0}
+.menu .sw button.on{outline:2px solid var(--ink);outline-offset:1px}
 @media(max-width:760px){.arr{grid-template-columns:minmax(0,1fr)}.tl{border-right:0}#trks{max-height:260px}.rollbox{height:360px}.lcd{min-width:0}.brand{width:100%}#meter{display:none}}
 @media(max-width:480px){:root{--wk:34px;--bw:22px}.keys{height:170px}.knob{width:58px}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
@@ -193,6 +209,7 @@ body.rackc .rack .rh{margin-bottom:0}
     <h2 id="rtitle">Grand Piano</h2><small id="rsub">on track 1</small>
     <span class="sp"></span>
     <div class="prs" id="prs">
+      <select id="pcat" aria-label="Sound category"></select>
       <select id="upre" aria-label="My presets"></select>
       <button class="sb" id="psave">Save preset</button>
       <button class="sb" id="pdel">Delete</button>
@@ -212,6 +229,7 @@ body.rackc .rack .rh{margin-bottom:0}
     <span id="modes"></span>
     <span id="midis">MIDI: checking</span>
     <span class="sp"></span>
+    <label class="st mv" title="Master volume. Double-click to reset. Also on the Effects tab.">Master <input type="range" id="mvol" min="0" max="1.5" step="0.01" aria-label="Master volume"><b id="mvolv"></b></label>
     <span>Playing <b id="kbtr">Grand Piano</b></span>
   </div>
   <div class="dmap" id="dmap" hidden></div>
@@ -220,7 +238,7 @@ body.rackc .rack .rh{margin-bottom:0}
 
 <section class="arr" aria-label="Arrangement">
   <div class="tl">
-    <div class="tlh"><h2>Tracks</h2><button class="sb" id="addt">Add track</button></div>
+    <div class="tlh"><h2>Tracks</h2><span class="tlb"><button class="sb" id="addt" title="Add an empty track">+ Track</button><button class="sb acc" id="compb" title="Write a song sketch: chords, bass, drums and melody (Ctrl+G)">Compose</button></span></div>
     <div id="trks"></div>
   </div>
   <div class="ed">
@@ -228,12 +246,14 @@ body.rackc .rack .rh{margin-bottom:0}
       Grid <select id="grid"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25" selected>1/16</option><option value="0.125">1/32</option><option value="1/3">1/8T</option><option value="1/6">1/16T</option></select>
       <button class="sb on" id="snap">Snap</button>
       <button class="sb" id="qz" title="Quantize the selected notes, or the whole track">Quantize</button>
+      <select id="swing" aria-label="Swing when quantizing" title="Swing applied when quantizing to 1/8 or finer"><option value="0">No swing</option><option value="0.15">Light swing</option><option value="0.25">Medium swing</option><option value="1/3">Triplet swing</option></select>
+      <button class="sb" id="hum" title="Nudge timing and velocity slightly, for a played feel">Humanize</button>
       <button class="sb" id="dup" title="Duplicate selection after itself (Ctrl+D)">Duplicate</button>
-      <button class="sb" id="tup" title="Selection up a semitone">+1</button><button class="sb" id="tdn" title="Selection down a semitone">−1</button>
-      <label class="st">Velocity <input type="range" id="nvel" min="1" max="127" value="96"></label>
+      <button class="sb" id="tup" title="Selection up a semitone (Ctrl+↑). Shift-click: up an octave">+1</button><button class="sb" id="tdn" title="Selection down a semitone (Ctrl+↓). Shift-click: down an octave">−1</button>
+      <label class="st" title="Velocity of the selected notes"><span class="lbl">Velocity</span> <input type="range" id="nvel" min="1" max="127" value="96"></label>
       <button class="sb on" id="ghost" title="Show other tracks' notes faintly">Ghosts</button>
       <button class="sb" id="zo" aria-label="Zoom out">−</button><button class="sb" id="zi" aria-label="Zoom in">+</button>
-      <button class="sb" id="clr">Clear track</button>
+      <button class="sb" id="clr" title="Delete every note in this track">Clear</button>
     </div>
     <div class="rollbox"><canvas id="roll"></canvas><div class="hint">Double-click to add · drag to move · drag the end to resize · right-click to delete · Shift-drag ruler sets loop · Alt+wheel row height</div></div>
   </div>
@@ -272,6 +292,32 @@ body.rackc .rack .rh{margin-bottom:0}
   </div>
 </dialog>
 
+<dialog id="dg">
+  <div class="dh"><h2>Compose</h2><button class="sb" data-close>Close</button></div>
+  <form class="db" id="gform">
+    <p class="note">Writes a song sketch as normal tracks you can play, edit and export. Every press makes a new variation; Undo brings back what you had.</p>
+    <fieldset><legend>Song</legend>
+      <label class="f">Style <select id="gstyle"></select></label>
+      <label class="f">Key <select id="gkey"></select></label>
+      <label class="f">Scale <select id="gmode"><option value="maj">Major</option><option value="min">Minor</option></select></label>
+      <label class="f">Length <select id="gbars"><option value="4">4 bars</option><option value="8" selected>8 bars</option><option value="16">16 bars</option></select></label>
+      <label class="f">Tempo (BPM) <input type="number" id="gbpm" min="30" max="300" step="1" value="112"></label>
+    </fieldset>
+    <fieldset><legend>Parts</legend>
+      <label class="ck"><input type="checkbox" id="gp-chords" checked> Chords</label>
+      <label class="ck"><input type="checkbox" id="gp-bass" checked> Bass</label>
+      <label class="ck"><input type="checkbox" id="gp-drums" checked> Drums</label>
+      <label class="ck"><input type="checkbox" id="gp-melody" checked> Melody</label>
+      <label class="ck"><input type="checkbox" id="gp-pad"> Pad</label>
+    </fieldset>
+    <div class="row">
+      <label class="f">Put it <select id="gput"><option value="replace">in place of the current song</option><option value="add">as new tracks after the current ones</option></select></label>
+      <label class="ck"><input type="checkbox" id="gplay" checked> Play when done</label>
+    </div>
+    <div class="row"><button class="tb pri" type="submit">Generate</button></div>
+  </form>
+</dialog>
+
 <dialog id="dh">
   <div class="dh"><h2>Playing and shortcuts</h2><button class="sb" data-close>Close</button></div>
   <div class="db">
@@ -288,6 +334,10 @@ body.rackc .rack .rh{margin-bottom:0}
       <div><span>Delete selected notes</span><kbd>Delete</kbd></div>
       <div><span>Select all notes in track</span><kbd>Ctrl+A</kbd></div>
       <div><span>Duplicate selection</span><kbd>Ctrl+D</kbd></div>
+      <div><span>Copy / cut / paste notes (at the playhead)</span><kbd>Ctrl+C / X / V</kbd></div>
+      <div><span>Move selection a semitone / an octave</span><kbd>Ctrl+↑↓ / Ctrl+Shift+↑↓</kbd></div>
+      <div><span>Compose a song sketch</span><kbd>Ctrl+G</kbd></div>
+      <div><span>Track options (duplicate, move, colour)</span><kbd>Right-click a track</kbd></div>
       <div><span>Save song / save as</span><kbd>Ctrl+S / Ctrl+Shift+S</kbd></div>
       <div><span>New / open song</span><kbd>Ctrl+N / Ctrl+O</kbd></div>
       <div><span>Import MIDI file</span><kbd>Ctrl+I</kbd></div>

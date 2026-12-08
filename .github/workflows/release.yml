@@ -61,6 +61,26 @@ jobs:
           Write-Host "Keystage is running ($n processes)"
           Stop-Process -Name Keystage -Force
 
+      - name: Smoke test (silent update over an existing install relaunches the app)
+        shell: pwsh
+        run: |
+          $setup = "dist\Keystage-Setup-${{ steps.ver.outputs.version }}.exe"
+          $dir = "$env:LOCALAPPDATA\Programs\Keystage"
+          Start-Process -FilePath $setup -ArgumentList '/S' -Wait
+          Start-Process -FilePath "$dir\Keystage.exe"
+          Start-Sleep -Seconds 8
+          Start-Process -FilePath $setup -ArgumentList '/S','/RELAUNCH'
+          Start-Sleep -Seconds 4
+          Stop-Process -Name Keystage -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          for ($i = 0; $i -lt 60 -and -not (Get-Process -Name Keystage -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
+          if (-not (Get-Process -Name Keystage -ErrorAction SilentlyContinue)) { throw "Keystage did not reopen after the silent update" }
+          Write-Host "Silent update relaunched Keystage"
+          Stop-Process -Name Keystage -Force
+          Start-Sleep -Seconds 3
+          Start-Process -FilePath "$dir\Uninstall Keystage.exe" -ArgumentList '/S' -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path "$dir\Keystage.exe"); $i++) { Start-Sleep -Seconds 1 }
+
       - name: Smoke test (installer installs and uninstalls silently)
         shell: pwsh
         run: |
@@ -74,12 +94,20 @@ jobs:
           if (Test-Path "$dir\Keystage.exe") { throw "Uninstaller left Keystage.exe behind" }
           Write-Host "Install and uninstall OK"
 
+      - name: Checksums (the in-app updater verifies the installer against these)
+        shell: pwsh
+        run: |
+          $lines = Get-ChildItem dist\Keystage-Setup-*.exe, dist\Keystage-*-portable.exe | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
+          [IO.File]::WriteAllText("dist\SHA256SUMS.txt", ($lines -join "`n") + "`n")
+          Get-Content dist\SHA256SUMS.txt
+
       - uses: actions/upload-artifact@v4
         with:
           name: Keystage-${{ steps.ver.outputs.version }}-windows
           path: |
             dist/Keystage-Setup-*.exe
             dist/Keystage-*-portable.exe
+            dist/SHA256SUMS.txt
 
       - name: Publish release
         if: github.ref_type == 'tag'
@@ -89,8 +117,11 @@ jobs:
           files: |
             dist/Keystage-Setup-*.exe
             dist/Keystage-*-portable.exe
+            dist/SHA256SUMS.txt
           body: |
             **Keystage-Setup-${{ steps.ver.outputs.version }}.exe** installs for your user only (no admin rights needed).
             **Keystage-${{ steps.ver.outputs.version }}-portable.exe** runs without installing.
+
+            Already have Keystage 1.1 or later? Help → Check for updates installs this for you.
 
             The files are not code-signed, so Windows SmartScreen may warn the first time: choose "More info", then "Run anyway".

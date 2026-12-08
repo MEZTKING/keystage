@@ -1,14 +1,14 @@
 {
   "name": "keystage",
   "productName": "Keystage",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "A music studio you play from your computer keyboard: instruments, multitrack recording, piano roll and audio export.",
   "author": "Keystage",
   "license": "UNLICENSED",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable --x64 && node build/make-filelist.js && cd build && makensis -DVERSION=1.0.1 installer.nsi"
+    "dist": "electron-builder --win portable --x64 && node build/make-filelist.js && cd build && makensis -DVERSION=1.1.0 installer.nsi"
   },
   "dependencies": {},
   "build": {

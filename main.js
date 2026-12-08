@@ -3,6 +3,8 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell, protocol, net
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
 
 // Keep audio timing steady when the window is in the background or minimised.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -24,6 +26,100 @@ let currentDoc = null;          // path of the song that is open; only main deci
 const openTokens = new Map();   // token -> path, for files sent to the page and not yet accepted
 let tokenSeq = 1;
 
+/* ---------- updates: GitHub releases -> download installer -> verify SHA-256 -> install on quit ---------- */
+const RELEASES = 'https://github.com/MEZTKING/keystage/releases/latest';
+const UPDATE_API = 'https://api.github.com/repos/MEZTKING/keystage/releases/latest';
+const UPDATE_HOSTS = new Set(['api.github.com', 'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
+const MAX_UPDATE = 400 * 1024 * 1024;
+const isPortable = !!process.env.PORTABLE_EXECUTABLE_FILE;
+let updating = false, pendingInstaller = null;
+const verParts = v => String(v).replace(/^v/i, '').split(/[.+-]/).slice(0, 3).map(x => parseInt(x, 10) || 0);
+function isNewer(a, b) { const x = verParts(a), y = verParts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; }
+const notice = msg => { if (win && !win.isDestroyed()) win.webContents.send('notice', String(msg)); };
+async function fetchOk(url, accept) {
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || !UPDATE_HOSTS.has(u.hostname)) throw new Error('Refused an unexpected download address.');
+  const r = await net.fetch(url, { headers: { Accept: accept || 'application/octet-stream', 'User-Agent': 'Keystage-Updater' }, redirect: 'follow' });
+  const fu = new URL(r.url || url);
+  if (fu.protocol !== 'https:' || !UPDATE_HOSTS.has(fu.hostname)) throw new Error('The download was redirected somewhere unexpected.');
+  if (!r.ok) throw new Error(`GitHub answered ${r.status}.`);
+  return r;
+}
+async function download(url, file, size) {
+  const r = await fetchOk(url);
+  const total = Number(r.headers.get('content-length')) || size || 0;
+  if (total > MAX_UPDATE) throw new Error('The update is larger than expected.');
+  const out = fs.createWriteStream(file);
+  let got = 0, shown = -1;
+  const rd = r.body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      got += value.length;
+      if (got > MAX_UPDATE) throw new Error('The update is larger than expected.');
+      if (!out.write(Buffer.from(value))) await new Promise(res => out.once('drain', res));
+      if (total && win) {
+        win.setProgressBar(got / total);
+        const pc = Math.floor(got / total * 10) * 10;
+        if (pc !== shown) { shown = pc; notice(`Downloading the update… ${pc}%`); }
+      }
+    }
+  } finally {
+    await new Promise(res => out.end(res));
+    if (win) win.setProgressBar(-1);
+  }
+}
+async function checkForUpdates(manual) {
+  if (updating) { if (manual) notice('An update is already downloading.'); return; }
+  if (pendingInstaller) { if (manual) dialog.showMessageBox(win, { type: 'info', message: 'An update is ready', detail: 'It installs when you close Keystage.' }); return; }
+  prefs.lastUpdateCheck = Date.now(); savePrefs();
+  let rel;
+  try { rel = await (await fetchOk(UPDATE_API, 'application/vnd.github+json')).json(); }
+  catch (e) { if (manual) dialog.showMessageBox(win, { type: 'warning', message: 'Could not check for updates', detail: `${e.message}\n\nCheck your internet connection and try again.` }); return; }
+  const latest = String(rel && rel.tag_name || '').replace(/^v/i, '');
+  if (!/^\d+\.\d+\.\d+$/.test(latest) || !isNewer(latest, app.getVersion())) {
+    if (manual) dialog.showMessageBox(win, { type: 'info', message: 'Keystage is up to date', detail: `You have version ${app.getVersion()}, the latest.` });
+    return;
+  }
+  if (!manual && prefs.skipVersion === latest) return;
+  if (!win) return;
+  const assets = Array.isArray(rel.assets) ? rel.assets : [];
+  const setup = assets.find(a => a && a.name === `Keystage-Setup-${latest}.exe`);
+  const sums = assets.find(a => a && a.name === 'SHA256SUMS.txt');
+  const canInstall = process.platform === 'win32' && app.isPackaged && !isPortable && setup && sums;
+  const notes = String(rel.body || '').replace(/\r/g, '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').trim().slice(0, 700);
+  const buttons = canInstall ? ['Install and restart', 'Release page', 'Later', 'Skip this version'] : ['Open download page', 'Later', 'Skip this version'];
+  const why = isPortable ? '\n\nThis is the portable version: download the new portable exe and use it in place of this one.'
+    : canInstall ? '\n\nKeystage will close (asking to save your song first if needed), install the update and open again.' : '';
+  const { response } = await dialog.showMessageBox(win, { type: 'info', title: 'Update available', message: `Keystage ${latest} is available`, detail: `You have ${app.getVersion()}.${notes ? '\n\n' + notes : ''}${why}`, buttons, defaultId: 0, cancelId: buttons.indexOf('Later'), noLink: true });
+  const pick = buttons[response];
+  if (pick === 'Skip this version') { prefs.skipVersion = latest; savePrefs(); return; }
+  if (pick === 'Release page' || pick === 'Open download page') { shell.openExternal(RELEASES); return; }
+  if (pick !== 'Install and restart') return;
+  updating = true;
+  try {
+    notice('Downloading the update…');
+    const sumsText = await (await fetchOk(sums.browser_download_url)).text();
+    const line = sumsText.split(/\r?\n/).map(l => l.trim().match(/^([a-f0-9]{64})\s+\*?(\S.*)$/i)).find(m => m && m[2] === setup.name);
+    if (!line) throw new Error('The release has no checksum for its installer, so it was not installed.');
+    const file = path.join(app.getPath('temp'), `Keystage-Setup-${latest}.exe`);
+    await download(setup.browser_download_url, file, setup.size);
+    const hash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    if (hash !== line[1].toLowerCase()) { fs.rmSync(file, { force: true }); throw new Error('The download did not match its checksum, so it was not installed.'); }
+    pendingInstaller = file;
+    notice('Update downloaded. Closing to install it…');
+    if (win) win.close(); // goes through the "save changes?" prompt; if the close is cancelled, it installs on the next quit
+  } catch (e) {
+    dialog.showMessageBox(win, { type: 'warning', message: 'The update could not be installed', detail: `${e.message}\n\nYou can download it from the release page instead.`, buttons: ['Open release page', 'Close'], defaultId: 0, cancelId: 1 })
+      .then(r => { if (r.response === 0) shell.openExternal(RELEASES); });
+  } finally { updating = false; }
+}
+app.on('will-quit', () => {
+  if (!pendingInstaller || !fs.existsSync(pendingInstaller)) return;
+  try { spawn(pendingInstaller, ['/S', '/RELAUNCH'], { detached: true, stdio: 'ignore' }).unref(); } catch { /* the file stays in temp; the user can run it */ }
+});
+
 /* ---------- prefs ---------- */
 const userFile = n => path.join(app.getPath('userData'), n);
 const readJ = n => { try { const v = JSON.parse(fs.readFileSync(userFile(n), 'utf8')); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
@@ -35,7 +131,10 @@ const rawPrefs = readJ('prefs.json');
 const prefs = {
   lastDir: typeof rawPrefs.lastDir === 'string' ? rawPrefs.lastDir : null,
   recent: Array.isArray(rawPrefs.recent) ? rawPrefs.recent.filter(x => typeof x === 'string').slice(0, 10) : [],
-  currentDoc: typeof rawPrefs.currentDoc === 'string' ? rawPrefs.currentDoc : null
+  currentDoc: typeof rawPrefs.currentDoc === 'string' ? rawPrefs.currentDoc : null,
+  autoUpdate: rawPrefs.autoUpdate !== false,
+  lastUpdateCheck: Number.isFinite(rawPrefs.lastUpdateCheck) ? rawPrefs.lastUpdateCheck : 0,
+  skipVersion: typeof rawPrefs.skipVersion === 'string' && /^\d+\.\d+\.\d+$/.test(rawPrefs.skipVersion) ? rawPrefs.skipVersion : null
 };
 currentDoc = prefs.currentDoc && fs.existsSync(prefs.currentDoc) ? prefs.currentDoc : null;
 const savePrefs = () => { prefs.currentDoc = currentDoc; writeJ('prefs.json', prefs); };
@@ -121,15 +220,22 @@ function buildMenu() {
       item('Undo', 'undo', 'CmdOrCtrl+Z'),
       item('Redo', 'redo', 'CmdOrCtrl+Shift+Z'),
       { type: 'separator' },
-      { role: 'cut' }, { role: 'copy' }, { role: 'paste' },
+      item('Cut', 'cut', 'CmdOrCtrl+X'),
+      item('Copy', 'copy', 'CmdOrCtrl+C'),
+      item('Paste at playhead', 'paste', 'CmdOrCtrl+V'),
       { type: 'separator' },
       item('Select all notes in track', 'selectall', 'CmdOrCtrl+A'),
       item('Duplicate selected notes', 'duplicate', 'CmdOrCtrl+D'),
       item('Quantize', 'quantize'),
+      item('Humanize', 'humanize'),
+      item('Move selection up a semitone', 'transup', 'CmdOrCtrl+Up'),
+      item('Move selection down a semitone', 'transdown', 'CmdOrCtrl+Down'),
       item('Delete selected notes', 'delete', 'Delete')
     ] },
     { label: '&Track', submenu: [
+      item('Compose…', 'compose', 'CmdOrCtrl+G'),
       item('Add track', 'addtrack'),
+      item('Duplicate track', 'duptrack'),
       { type: 'separator' },
       item('Sound panel', 'tab-sound'),
       item('Effects panel', 'tab-fx'),
@@ -153,6 +259,10 @@ function buildMenu() {
     { label: '&View', submenu: view },
     { label: '&Help', submenu: [
       item('Keyboard shortcuts', 'help', 'F1'),
+      { type: 'separator' },
+      { label: 'Check for updates…', click: () => checkForUpdates(true) },
+      { label: 'Check for updates automatically', type: 'checkbox', checked: prefs.autoUpdate, click: mi => { prefs.autoUpdate = mi.checked; savePrefs(); } },
+      { type: 'separator' },
       { label: 'About Keystage', click: () => dialog.showMessageBox(win, { type: 'info', title: 'About Keystage', message: `Keystage ${app.getVersion()}`, detail: `A music studio you play from your computer keyboard.\n\nElectron ${process.versions.electron} · Chromium ${process.versions.chrome}\nSettings and presets: ${app.getPath('userData')}` }) }
     ] }
   ];
@@ -378,6 +488,7 @@ if (!app.requestSingleInstanceLock()) {
     ses.setPermissionCheckHandler((wc, perm, origin) => check.has(perm) && fromApp(wc, origin));
     buildMenu();
     createWindow();
+    if (app.isPackaged && prefs.autoUpdate && Date.now() - prefs.lastUpdateCheck > 20 * 3600 * 1000) setTimeout(() => checkForUpdates(false).catch(() => {}), 12000);
   });
   app.on('window-all-closed', () => app.quit());
 }
