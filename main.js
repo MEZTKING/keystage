@@ -45,6 +45,28 @@ async function fetchOk(url, accept) {
   if (!r.ok) throw new Error(`GitHub answered ${r.status}.`);
   return r;
 }
+// The API allows 60 anonymous requests an hour per network address; on a busy shared network, fall back to
+// the release page (github.com/.../releases/latest redirects to .../releases/tag/vX.Y.Z) and the standard file names.
+async function latestRelease() {
+  try { return await (await fetchOk(UPDATE_API, 'application/vnd.github+json')).json(); }
+  catch (e) {
+    const to = await new Promise((res, rej) => {
+      const q = net.request({ url: RELEASES, redirect: 'manual' });
+      const t = setTimeout(() => { q.abort(); rej(e); }, 15000);
+      q.setHeader('User-Agent', 'Keystage-Updater');
+      q.on('redirect', (code, method, url) => { clearTimeout(t); q.abort(); res(url); });
+      q.on('response', r => { clearTimeout(t); r.on('data', () => {}); res(''); });
+      q.on('error', () => { clearTimeout(t); rej(e); });
+      q.end();
+    });
+    const loc = new URL(to || RELEASES, RELEASES);
+    if (loc.protocol !== 'https:' || loc.hostname !== 'github.com') throw e;
+    const m = loc.pathname.match(/^\/MEZTKING\/keystage\/releases\/tag\/(v?\d+\.\d+\.\d+)$/);
+    if (!m) throw e;
+    const base = `https://github.com/MEZTKING/keystage/releases/download/${m[1]}/`, v = m[1].replace(/^v/i, '');
+    return { tag_name: m[1], body: '', assets: [`Keystage-Setup-${v}.exe`, 'SHA256SUMS.txt'].map(name => ({ name, browser_download_url: base + name })) };
+  }
+}
 async function download(url, file, size) {
   const r = await fetchOk(url);
   const total = Number(r.headers.get('content-length')) || size || 0;
@@ -75,7 +97,7 @@ async function checkForUpdates(manual) {
   if (pendingInstaller) { if (manual) dialog.showMessageBox(win, { type: 'info', message: 'An update is ready', detail: 'It installs when you close Keystage.' }); return; }
   prefs.lastUpdateCheck = Date.now(); savePrefs();
   let rel;
-  try { rel = await (await fetchOk(UPDATE_API, 'application/vnd.github+json')).json(); }
+  try { rel = await latestRelease(); }
   catch (e) { if (manual) dialog.showMessageBox(win, { type: 'warning', message: 'Could not check for updates', detail: `${e.message}\n\nCheck your internet connection and try again.` }); return; }
   const latest = String(rel && rel.tag_name || '').replace(/^v/i, '');
   if (!/^\d+\.\d+\.\d+$/.test(latest) || !isNewer(latest, app.getVersion())) {
