@@ -20,5 +20,9 @@ contextBridge.exposeInMainWorld('ks', {
   onMenu: f => ipcRenderer.on('menu', (e, c) => f(String(c))),
   onOpenFile: f => ipcRenderer.on('open-file', (e, o) => f(o)),
   onImportMidi: f => ipcRenderer.on('import-midi', (e, o) => f(o)),
-  onNotice: f => ipcRenderer.on('notice', (e, m) => f(String(m)))
+  onNotice: f => ipcRenderer.on('notice', (e, m) => f(String(m))),
+  phoneStart: sounds => ipcRenderer.invoke('phone-start', { sounds }),
+  phoneStop: () => ipcRenderer.invoke('phone-stop'),
+  phoneInfo: () => ipcRenderer.invoke('phone-info'),
+  onPhone: f => ipcRenderer.on('phone', (e, m) => f(m))
 });

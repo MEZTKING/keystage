@@ -5,6 +5,7 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const { createPhoneServer } = require('./phone/server.js');
 
 // Keep audio timing steady when the window is in the background or minimised.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -217,7 +218,7 @@ function buildMenu() {
   const recent = prefs.recent.length
     ? [...prefs.recent.map(p => ({ label: p.replace(/&/g, '&&'), click: () => openRecent(p) })), { type: 'separator' }, { label: 'Clear recent', click: () => { prefs.recent = []; savePrefs(); app.clearRecentDocuments(); buildMenu(); } }]
     : [{ label: 'No recent songs', enabled: false }];
-  const view = [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }];
+  const view = [item('Stage view', 'stage', 'CmdOrCtrl+L'), { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }];
   if (!app.isPackaged) view.push({ type: 'separator' }, { role: 'toggleDevTools' });
   const tpl = [
     { label: '&File', submenu: [
@@ -272,14 +273,19 @@ function buildMenu() {
       item('Count-in', 'countin'),
       item('Loop', 'loop'),
       { type: 'separator' },
+      item('Start / stop backing band', 'band', '`'),
+      item('Drum fill', 'fill', 'Shift+`'),
+      { type: 'separator' },
       item('All sound off', 'panic', 'Esc')
     ] },
     { label: '&Audio', submenu: [
       item('Audio and MIDI settings…', 'audio', 'CmdOrCtrl+,'),
+      item('Connect a phone…', 'phone'),
       item('All sound off', 'panic')
     ] },
     { label: '&View', submenu: view },
     { label: '&Help', submenu: [
+      item('Learn to play…', 'learn'),
       item('Keyboard shortcuts', 'help', 'F1'),
       { type: 'separator' },
       { label: 'Check for updates…', click: () => checkForUpdates(true) },
@@ -482,6 +488,22 @@ on('set-title', (e, t) => { if (win) win.setTitle(String(t).slice(0, 200)); });
 on('close-now', () => { forceClose = true; if (win) win.close(); });
 on('reveal', (e, p) => { if (typeof p === 'string' && path.isAbsolute(p) && fs.existsSync(p)) shell.showItemInFolder(p); });
 handle('version', async () => app.getVersion());
+
+/* ---------- phone as an instrument: a local server that runs only while the user shares ---------- */
+let phoneSrv = null, phoneHello = { sounds: [] };
+const phoneSend = m => { if (win && !win.isDestroyed()) win.webContents.send('phone', m); };
+function phoneServer() {
+  if (!phoneSrv) phoneSrv = createPhoneServer({ onMessage: phoneSend, getHello: () => phoneHello });
+  return phoneSrv;
+}
+handle('phone-start', async (e, o) => {
+  const list = o && Array.isArray(o.sounds) ? o.sounds.slice(0, 300) : [];
+  phoneHello = { sounds: list.filter(x => x && typeof x.name === 'string').map(x => ({ name: String(x.name).slice(0, 60), cat: String(x.cat || '').slice(0, 30) })) };
+  return phoneServer().start();
+});
+handle('phone-stop', async () => (phoneSrv ? phoneSrv.stop() : { on: false, urls: [], phones: 0 }));
+handle('phone-info', async () => (phoneSrv ? phoneSrv.info() : { on: false, urls: [], phones: 0 }));
+app.on('will-quit', () => { if (phoneSrv) phoneSrv.stop(); });
 
 /* ---------- app lifecycle ---------- */
 if (!app.requestSingleInstanceLock()) {
