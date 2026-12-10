@@ -1,6 +1,6 @@
 # Keystage (Windows desktop app)
 
-A music studio you play from your computer keyboard: over 30 sounds, multitrack recording,
+A music studio you play from your computer keyboard: over 40 sounds, multitrack recording,
 piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stems and one-shot samples.
 
 * **Play live**: eight quick sounds on F2–F9, split or layer a second sound, and a backing band
@@ -10,13 +10,19 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   practise any track of your own songs.
 * **Phone as an instrument**: Audio → Connect a phone shows a QR code. The phone opens a keyboard
   or drum pads in its browser and plays its own sound through the computer, over your Wi-Fi.
+* **Vocals**: + Vocal adds a vocal track. Record your voice from any microphone over the beat, then
+  move and trim takes in the editor. Each vocal track has a chain (low cut, air, compression, reverb,
+  echo) with Natural, Pop, Club and Dry settings. Takes are saved inside the song file.
+* **Club music**: House, Deep House and UK Garage in Compose and in the backing band, club sounds
+  (House Kit, Club Stab, Rolling Bass, Garage Organ, Deep Keys, Vox Chop, Club Pad) and a
+  sidechain Pump knob on every sound that ducks it on each beat while the song plays.
 
 ## Install
 
-* **Keystage-Setup-1.2.0.exe**: installs for your user only (no admin rights needed), adds
+* **Keystage-Setup-1.3.0.exe**: installs for your user only (no admin rights needed), adds
   Start-menu and desktop shortcuts, and makes `.ksproj` songs open in Keystage when double-clicked.
   Uninstall from *Settings → Apps*. Your songs and settings are kept.
-* **Keystage-1.2.0-portable.exe**: runs without installing. Handy on a USB stick.
+* **Keystage-1.3.0-portable.exe**: runs without installing. Handy on a USB stick.
 
 The app isn't code-signed, so Windows SmartScreen may say "Windows protected your PC".
 Click **More info → Run anyway**. This happens once.
@@ -36,11 +42,11 @@ Needs Node.js 20 or newer.
 ```
 npm install
 npm start          # run from source
-npm run dist       # builds dist\Keystage-Setup-1.2.0.exe and the portable exe
+npm run dist       # builds dist\Keystage-Setup-1.3.0.exe and the portable exe
 ```
 
 The `build/installer.nsi` script is an alternative installer that `makensis` can compile on
-Linux (`cd build && makensis -DVERSION=1.2.0 installer.nsi`) after
+Linux (`cd build && makensis -DVERSION=1.3.0 installer.nsi`) after
 `npx electron-builder --win portable` has produced `dist/win-unpacked`.
 
 ## Project layout

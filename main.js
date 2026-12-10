@@ -16,7 +16,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 const APP_DIR = path.join(__dirname, 'app');
 const APP_URL = 'app://keystage/index.html';
 
-const MAX_READ = 64 * 1024 * 1024;      // largest song or MIDI file we will open
+const MAX_READ = 64 * 1024 * 1024;      // largest MIDI file we will open
+const MAX_SONG = 512 * 1024 * 1024;     // largest song file (recorded vocals are kept inside it)
 const MAX_WRITE = 2 * 1024 * 1024 * 1024; // largest single export
 
 let win = null;
@@ -182,9 +183,9 @@ function fileArg(argv, cwd) {
   }
   return null;
 }
-function readLimited(p) {
+function readLimited(p, max = MAX_READ) {
   const st = fs.statSync(p);
-  if (st.size > MAX_READ) throw new Error('This file is too large to open (' + Math.round(st.size / 1048576) + ' MB).');
+  if (st.size > max) throw new Error('This file is too large to open (' + Math.round(st.size / 1048576) + ' MB).');
   return fs.readFileSync(p);
 }
 
@@ -200,7 +201,7 @@ function issueToken(p) { const t = 'd' + (tokenSeq++); openTokens.set(t, p); ret
 function openPath(p) {
   if (!win) { pendingOpen = p; return; }
   try {
-    const b = readLimited(p);
+    const b = readLimited(p, isMidi(p) ? MAX_READ : MAX_SONG);
     if (isMidi(p)) win.webContents.send('import-midi', { name: path.basename(p), data: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) });
     else win.webContents.send('open-file', { token: issueToken(p), name: path.basename(p), text: b.toString('utf8') });
   } catch (e) {
@@ -433,7 +434,7 @@ handle('save-folder', async (e, files, label) => {
 
 handle('save-project', async (e, o) => {
   if (!o || typeof o.json !== 'string') throw new Error('Nothing to save');
-  if (o.json.length > MAX_READ) throw new Error('This song is too large to save');
+  if (o.json.length > MAX_SONG) throw new Error('This song is too large to save');
   let target = !o.saveAs && currentDoc && fs.existsSync(path.dirname(currentDoc)) ? currentDoc : null;
   if (!target) {
     const r = await dialog.showSaveDialog(win, { title: 'Save song', defaultPath: path.join(currentDoc ? path.dirname(currentDoc) : startDir(), cleanName(o.name) + '.ksproj'), filters: SONG_FILTER });
@@ -452,7 +453,7 @@ handle('open-project', async () => {
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
   let b;
-  try { b = readLimited(p); } catch (err) { throw new Error(`Could not open ${path.basename(p)}. ${err.message}`); }
+  try { b = readLimited(p, MAX_SONG); } catch (err) { throw new Error(`Could not open ${path.basename(p)}. ${err.message}`); }
   rememberDir(p);
   return { token: issueToken(p), name: path.basename(p), text: b.toString('utf8') };
 });
@@ -527,8 +528,10 @@ if (!app.requestSingleInstanceLock()) {
     const ses = session.defaultSession;
     const fromApp = (wc, origin) => (origin || (wc && wc.getURL()) || '').startsWith('app://keystage');
     const ask = new Set(['midi', 'speaker-selection', 'fullscreen']);
-    const check = new Set(['midi', 'speaker-selection', 'fullscreen', 'media']); // 'media' only lets device names show
-    ses.setPermissionRequestHandler((wc, perm, cb, details) => cb(ask.has(perm) && fromApp(wc, details && details.requestingUrl)));
+    const check = new Set(['midi', 'speaker-selection', 'fullscreen', 'media']); // 'media': device names and the microphone
+    // the microphone (for vocal takes) is allowed; cameras and screen capture are not
+    const micOnly = (perm, d) => perm === 'media' && d && Array.isArray(d.mediaTypes) && d.mediaTypes.length > 0 && d.mediaTypes.every(t => t === 'audio');
+    ses.setPermissionRequestHandler((wc, perm, cb, details) => cb((ask.has(perm) || micOnly(perm, details)) && fromApp(wc, details && details.requestingUrl)));
     ses.setPermissionCheckHandler((wc, perm, origin) => check.has(perm) && fromApp(wc, origin));
     buildMenu();
     createWindow();
