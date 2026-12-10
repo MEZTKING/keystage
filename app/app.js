@@ -1352,6 +1352,74 @@ function fftMake(N){const lg=Math.log2(N),rev=new Uint32Array(N),cs=new Float64A
 const anYield=()=>new Promise(r=>setTimeout(r,0));
 const KMAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],KMIN=[6.33,2.68,3.52,5.38,2.6,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
 function corr(a,b){const n=a.length,ma=a.reduce((s,x)=>s+x,0)/n,mb=b.reduce((s,x)=>s+x,0)/n;let p=0,qa=0,qb=0;for(let i=0;i<n;i++){p+=(a[i]-ma)*(b[i]-mb);qa+=(a[i]-ma)**2;qb+=(b[i]-mb)**2}return p/Math.sqrt(qa*qb+1e-12)}
+/* ---- tempo-following beats and the time warp that lines a recording up with a steady grid ---- */
+/* ---------- beat tracking that follows a changing tempo ---------- */
+/* dpBeats: env = onset envelope (>=0, one value per frame), fr = frames per second, P = global beat period in seconds (the seed).
+   Dynamic programming over (frame, last beat interval): a beat sequence scores the onset strength under its beats, minus a
+   penalty each time the interval changes (tempo continuity) and a small pull back toward P. Returns beat times in seconds. */
+function dpBeats(env,fr,P,opts={}){const o={lo:.7,hi:1.43,a:20,b:.15,w:.5,c:.2,dur:env.length/fr,...opts},F=env.length,l0=Math.max(2,Math.floor(P*fr*o.lo)),l1=Math.max(l0+1,Math.ceil(P*fr*o.hi)),L=l1-l0+1;
+ if(F<l1*2)return[];
+ /* scale so a typical beat onset is about 1, and cap so one loud hit cannot outvote the tempo */
+ const pk=[];for(let f=1;f<F-1;f++)if(env[f]>env[f-1]&&env[f]>=env[f+1])pk.push(env[f]);pk.sort((x,y)=>y-x);const nb=Math.max(1,Math.min(pk.length,Math.round(F/(P*fr))));let sc=0;for(let i=0;i<nb;i++)sc+=pk[i]||0;sc=sc/nb||1;
+ const e=new Float32Array(F);for(let f=0;f<F;f++)e[f]=Math.min(2,env[f]/sc);
+ const pen=new Float32Array(L*L),pull=new Float32Array(L),w=new Int32Array(L);for(let j=0;j<L;j++){pull[j]=o.b*Math.log((l0+j)/(P*fr))**2;w[j]=Math.max(2,Math.round((l0+j)*o.w));for(let k=0;k<L;k++){const d=Math.log((l0+j)/(l0+k))**2;pen[j*L+k]=o.a*d/(1+d/(o.c*o.c))}}
+ const D=new Float32Array(F*L).fill(-1e9),bk=new Int16Array(F*L).fill(-1);
+ for(let t=l0;t<F;t++)for(let j=0;j<L;j++){const p=t-l0-j;if(p<0)break;let best=e[p],bi=-1;
+  if(p>=l0){const k0=Math.max(0,j-w[j]),k1=Math.min(L-1,j+w[j]),pb=p*L,pj=j*L;for(let k=k0;k<=k1;k++){const s=D[pb+k]-pen[pj+k];if(s>best){best=s;bi=k}}}
+  D[t*L+j]=e[t]+best-pull[j];bk[t*L+j]=bi}
+ /* best ending in the last beat period, then walk back */
+ let bt=F-1,bj=0,bs=-1e9;for(let t=Math.max(l0,F-l1);t<F;t++)for(let j=0;j<L;j++)if(D[t*L+j]>bs){bs=D[t*L+j];bt=t;bj=j}
+ const fb=[];for(;;){fb.push(bt);const k=bk[bt*L+bj];bt-=l0+bj;if(k<0){fb.push(bt);break}bj=k}fb.reverse();
+ /* beats tracked through leading/trailing silence carry no information: drop them and re-extend below */
+ let f0=0,f9=F-1;while(f0<F-1&&e[f0]<.2)f0++;while(f9>f0&&e[f9]<.2)f9--;while(fb.length>4&&fb[0]<f0-2)fb.shift();while(fb.length>4&&fb[fb.length-1]>f9+2)fb.pop();
+ /* sub-frame time: parabola through the onset peak when the beat sits on one */
+ const beats=fb.map(f=>{if(f>0&&f<F-1&&e[f]>.1&&e[f]>=e[f-1]&&e[f]>=e[f+1]){const d=e[f-1]-2*e[f]+e[f+1];if(d<0)return(f+.5*(e[f-1]-e[f+1])/d)/fr}return f/fr});
+ /* cover the file: back to the first onset, forward to the end, continuing the tempo of the nearest few beats (least-squares slope) */
+ const slope=(i,n)=>{i=Math.max(0,Math.min(beats.length-n,i));n=Math.min(n,beats.length);let sx=0,sy=0,sxx=0,sxy=0;for(let k=0;k<n;k++){sx+=k;sy+=beats[i+k];sxx+=k*k;sxy+=k*beats[i+k]}return(n*sxy-sx*sy)/(n*sxx-sx*sx)};
+ const I0=slope(0,8),I1=slope(beats.length-8,8);
+ while(beats[0]-I0>=Math.max(-.06,f0/fr-.3*I0))beats.unshift(beats[0]-I0);while(beats[beats.length-1]+I1<o.dur)beats.push(beats[beats.length-1]+I1);
+ return beats}
+/* steadiness: can one constant period explain every beat to within tol seconds? Also returns that straight-line fit (t = t0 + i*period). */
+function steadiness(beats,tol=.035){const n=beats.length;if(n<3)return{steady:true,maxDev:0,t0:beats[0]||0,period:n>1?beats[1]-beats[0]:0};
+ let sx=0,sy=0,sxx=0,sxy=0;for(let i=0;i<n;i++){sx+=i;sy+=beats[i];sxx+=i*i;sxy+=i*beats[i]}const period=(n*sxy-sx*sy)/(n*sxx-sx*sx),t0=(sy-period*sx)/n;
+ let maxDev=0;for(let i=0;i<n;i++)maxDev=Math.max(maxDev,Math.abs(beats[i]-t0-i*period));return{steady:maxDev<=tol,maxDev,t0,period}}
+/* beatPos: time (s) -> fractional beat index; beatTime: the inverse. Straight lines between beats, first/last interval continued outside. */
+function beatPos(t,beats){const n=beats.length;if(n<2)return n?t-beats[0]:t;let lo=0,hi=n-2;if(t<=beats[0])hi=0;else if(t>=beats[n-1])lo=n-2;while(lo<hi){const m=(lo+hi+1)>>1;if(beats[m]<=t)lo=m;else hi=m-1}return lo+(t-beats[lo])/(beats[lo+1]-beats[lo])}
+function beatTime(b,beats){const n=beats.length;if(n<2)return n?b+beats[0]:b;const i=Math.max(0,Math.min(n-2,Math.floor(b)));return beats[i]+(b-i)*(beats[i+1]-beats[i])}
+/* ---------- time-warp audio without changing pitch (WSOLA) ---------- */
+/* warpAudio(x, sr, src, dst): input time src[k] (s) lands at output time dst[k] (s), straight lines in between; before the first and
+   after the last anchor the nearest segment's ratio continues. Output starts at output time 0 (input that maps before 0 is dropped,
+   a gap is silence) and ends where the end of the input lands. src and dst: increasing, same length (>=2).
+   Method: 46 ms Hann windows at 50% overlap; each window is taken from where the map says, nudged by up to +-10 ms to the offset
+   whose waveform best continues the previous window (cross-correlation, coarse on a 4x-decimated copy, then fine). While the
+   natural continuation of the previous window is within 5 ms of the map, it is used as is: unwarped stretches are copied exactly.
+   A jump is put off (up to 25 ms of drift) while a note attack sits in the overlap, so attacks are not doubled or swallowed. */
+function warpAudio(x,sr,src,dst){const n=x.length,K=src.length;if(K<2||K!==dst.length)return x.slice();
+ const seg=(a,t)=>{let i=0,j=K-2;while(i<j){const m=(i+j+1)>>1;if(a[m]<=t)i=m;else j=m-1}return i},
+  fwd=t=>{const i=seg(src,t);return dst[i]+(t-src[i])*(dst[i+1]-dst[i])/(src[i+1]-src[i])},inv=u=>{const i=seg(dst,u);return src[i]+(u-dst[i])*(src[i+1]-src[i])/(dst[i+1]-dst[i])};
+ const H=Math.round(sr*.023),W=2*H,tol=Math.round(sr*.01),drift=Math.round(sr*.025),D=sr>=32000?4:2,pad=W+2*tol+8*D,outLen=Math.max(0,Math.round(fwd(n/sr)*sr)),out=new Float32Array(outLen+W);
+ /* padded input, a decimated copy with running energy for the coarse search */
+ const xp=new Float32Array(n+2*pad);xp.set(x,pad);const nd=Math.floor(xp.length/D),xd=new Float32Array(nd),cum=new Float64Array(nd+1);
+ for(let i=0;i<nd;i++){let s=0;for(let k=0;k<D;k++)s+=xp[i*D+k];xd[i]=s/D;cum[i+1]=cum[i]+xd[i]*xd[i]}
+ const win=new Float32Array(W);for(let i=0;i<W;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/W);
+ /* attacks: 6 ms blocks whose high-frequency energy jumps well above the blocks before; at[i] counts them up to block i */
+ const B=Math.round(sr*.006),nb=Math.floor(xp.length/B),hf=new Float64Array(nb),att=new Int32Array(nb+1);let tot=0;
+ for(let b=0;b<nb;b++){let e=0;for(let i=b*B+1;i<(b+1)*B;i++){const d=xp[i]-xp[i-1];e+=d*d}hf[b]=e;tot+=e}
+ for(let b=0;b<nb;b++){const p=b>2?(hf[b-1]+hf[b-2]+hf[b-3])/3:0;att[b+1]=att[b]+(hf[b]>2.5*p+.02*tot/nb?1:0)}
+ const hit=(a,b)=>{a=Math.max(0,Math.floor(a/B));b=Math.min(nb,Math.ceil(b/B));return b>a&&att[b]>att[a]};
+ const Hd=Math.floor(H/D),lim=v=>Math.max(0,Math.min(xp.length-W,v));let prev=NaN;
+ for(let m=0;(m-1)*H<outLen;m++){/* window m covers output [(m-1)H,(m+1)H); tg = where its start sits in the padded input */
+  const tg=Math.round(inv(m*H/sr)*sr)-H+pad,nat=prev+H;let s=lim(tg);
+  if(nat===nat&&nat>=0&&nat<=xp.length-W&&tg>-W&&tg<xp.length){
+   if(Math.abs(nat-tg)<=tol>>1)s=nat;
+   else if(Math.abs(nat-tg)<=drift&&hit(Math.min(nat,tg-tol)+.2*H,Math.max(nat,tg+tol)+.8*H))s=nat;
+   else{/* coarse: best continuation of the previous window among starts tg-tol..tg+tol, on the decimated copy */
+    const a=Math.round(nat/D),c0=Math.max(0,Math.round((tg-tol)/D)),c1=Math.min(nd-Hd-1,Math.round((tg+tol)/D));let bs=-1e30,bc=-1;
+    if(a+Hd<nd)for(let c=c0;c<=c1;c++){let p=0;for(let i=0;i<Hd;i++)p+=xd[a+i]*xd[c+i];const q=p/Math.sqrt(cum[c+Hd]-cum[c]+1e-9);if(q>bs){bs=q;bc=c}}
+    if(bc>=0&&bs>0){/* fine: +-D samples around it at full rate */
+     let fs=-1e30;for(let c=lim(bc*D-D);c<=lim(bc*D+D);c++){let p=0,e=1e-9;for(let i=0;i<H;i+=2){p+=xp[nat+i]*xp[c+i];e+=xp[c+i]*xp[c+i]}const q=p/Math.sqrt(e);if(q>fs){fs=q;s=c}}}}}
+  const o=(m-1)*H;for(let i=o<0?-o:0;i<W&&o+i<outLen;i++)out[o+i]+=xp[s+i]*win[i];prev=s}
+ return out.subarray(0,outLen)}
 async function analyzeSong(x,prog=()=>{},cancel=()=>false){const sr=AN_SR,dur=x.length/sr;
  /* pass 1: short frames (2048, hop 256) for onsets and melody salience */
  const N1=2048,H1=256,B1=Math.ceil(5000*N1/sr),F1=Math.max(1,Math.floor(x.length/H1)),fr=sr/H1,fft1=fftMake(N1),mag=new Float64Array(N1/2),prev=new Float64Array(B1);
@@ -1371,12 +1439,20 @@ async function analyzeSong(x,prog=()=>{},cancel=()=>false){const sr=AN_SR,dur=x.
  /* fine grid: the steady beat (period and phase) that lines up best with the onsets over the whole song */
  const sm=new Float32Array(F1);for(let f=0;f<F1;f++){let s=0;for(let k=-3;k<=3;k++){const g=f+k;if(g>=0&&g<F1)s+=on[g]*Math.exp(-k*k/4.5)}sm[f]=s}
  const at=t=>{const p=t*fr,i=Math.floor(p),w=p-i;return i>=0&&i<F1-1?sm[i]*(1-w)+sm[i+1]*w:0};
- let P=bestL/fr,best={s:-1e9};const bpm0=60/P;
+ /* beats: follow the player's tempo with dynamic programming, seeded by the global period */
+ let P=bestL/fr,beats=dpBeats(sm,fr,P,{dur}),ph,grid=0;const mean=b=>{let s=0;for(const t of b)s+=at(t);return s/(b.length||1)};
+ /* the steady beat (one period and phase) that lines up best with the onsets over the whole song */
+ let best={s:-1e9};const bpm0=60/P;
  for(let b=bpm0*.97;b<=bpm0*1.03;b+=.02){const p=60/b,nb=Math.floor(dur/p);for(let ph=0;ph<p;ph+=.006){let s=0;for(let i=0;i<nb;i++)s+=at(ph+i*p);s/=nb;if(s>best.s)best={s,p,ph}}}
- P=best.p;let ph=best.ph;const bpm=60/P;
- /* how well the grid holds: the share of strong onsets near a beat or half beat, early and late in the song */
+ /* steady playing: the tracked beats fit one straight line, or the rigid grid catches the onsets about as well as the tracked beats do */
+ const st=steadiness(beats),tempoSteady=st.steady||beats.length<8||best.s>=.9*mean(beats),maxDev=st.maxDev;
+ if(tempoSteady){P=best.p;ph=best.ph;grid=best.s;while(ph-P>-.06)ph-=P;const n=Math.floor((dur-ph)/P)+1;beats=[];for(let i=0;i<n;i++)beats.push(Math.max(0,ph+i*P))}
+ else{/* tracked at twice the beat? then every other beat is weak (often empty): track again at half the tempo */
+  const med=v=>v.sort((a,b)=>a-b)[v.length>>1]||0,ivs=()=>beats.slice(1).map((b,i)=>b-beats[i]),md=k=>med(beats.filter((_,i)=>(i&1)===k).map(at)),m0=md(0),m1=md(1);
+  if(Math.min(m0,m1)<.3*Math.max(m0,m1)&&P<.6){const b2=dpBeats(sm,fr,2*med(ivs()),{dur});if(b2.length>3)beats=b2}
+  P=med(ivs());ph=beats[0];beats[0]=Math.max(0,ph);grid=mean(beats)}
+ const bpm=60/P,nB=beats.length,bEnd=i=>i+1<nB?beats[i+1]:beats[i]+P;
  prog(.4,'Finding the chords');await anYield();
- while(ph-P>-.06)ph-=P;const nB=Math.floor((dur-ph)/P)+1,beats=[];for(let i=0;i<nB;i++)beats.push(Math.max(0,ph+i*P));
  /* pass 2: long frames (8192, hop 1024) for chroma and bass */
  const N2=8192,H2=1024,F2=Math.max(1,Math.floor(x.length/H2)),fft2=fftMake(N2),mag2=new Float64Array(N2/2),fr2=sr/H2;
  const pcOf=new Int8Array(N2/2).fill(-1),wt=new Float64Array(N2/2),bassOf=new Int8Array(N2/2).fill(-1);
@@ -1385,8 +1461,8 @@ async function analyzeSong(x,prog=()=>{},cancel=()=>false){const sr=AN_SR,dur=x.
  for(let f=0;f<F2;f++){fft2(x,f*H2-N2/2,mag2);for(let i=1;i<N2/2;i++)lg2[i]=Math.log1p(1000*mag2[i]);
   for(let i=2;i<N2/2-1;i++){if(pcOf[i]<0&&bassOf[i]<0)continue;const m=mag2[i];if(m<mag2[i-1]||m<mag2[i+1])continue;const w=Math.max(4,Math.round(i*.06));let s2=0,n2=0;for(let j=i-w;j<=i+w;j+=2){if(j>0&&j<N2/2){s2+=lg2[j];n2++}}const pk=lg2[i]-s2/n2>.7?Math.sqrt(m):0;if(pcOf[i]>=0)chF[f*12+pcOf[i]]+=pk*wt[i];if(bassOf[i]>=0)baF[f*12+bassOf[i]]+=pk}
   if(f%120===0){prog(.4+.55*f/F2,'Finding the chords');await anYield();if(cancel())return null}}
- const bc=[],bb=[],be=[];for(let i=0;i<nB;i++){const a=Math.floor(beats[i]*fr2),b=Math.max(a+1,Math.floor((beats[i]+P)*fr2)),c=new Float64Array(12),d=new Float64Array(12);let n=0;
-  for(let f=a;f<b&&f<F2;f++){for(let k=0;k<12;k++){c[k]+=chF[f*12+k];d[k]+=baF[f*12+k]}n++}let en=0;const f0=Math.floor(beats[i]*fr),f1=Math.floor((beats[i]+P)*fr);for(let f=f0;f<f1&&f<F1;f++)en+=energy[f];
+ const bc=[],bb=[],be=[];for(let i=0;i<nB;i++){const a=Math.floor(beats[i]*fr2),b=Math.max(a+1,Math.floor(bEnd(i)*fr2)),c=new Float64Array(12),d=new Float64Array(12);let n=0;
+  for(let f=a;f<b&&f<F2;f++){for(let k=0;k<12;k++){c[k]+=chF[f*12+k];d[k]+=baF[f*12+k]}n++}let en=0;const f0=Math.floor(beats[i]*fr),f1=Math.floor(bEnd(i)*fr);for(let f=f0;f<f1&&f<F1;f++)en+=energy[f];
   bc.push(c);bb.push(d);be.push(en/Math.max(1,f1-f0))}
  const nrm=v=>{let s=0;for(const z of v)s+=z*z;s=Math.sqrt(s)||1;return v.map(z=>z/s)};
  /* key */
@@ -1409,7 +1485,7 @@ async function analyzeSong(x,prog=()=>{},cancel=()=>false){const sr=AN_SR,dur=x.
    const pf=mode==='maj'?KMAJ:KMIN;s=s/nB+.15*corr([...tot],pf.map((_,k)=>pf[((k-r)%12+12)%12]));ks.push({root:r,mode,s})}
   ks.sort((a,b)=>b.s-a.s);key={root:ks[0].root,mode:ks[0].mode,s:ks[0].s}}
  prog(1,'Done');
- return{dur,bpm,P,ph,beats,down:dph,key,chords:chords.map(c=>({t0:beats[c.b0],t1:c.b1<nB?beats[c.b1]:dur,r:c.c?.r??-1,q:c.c?.q||''})),grid:best.s}}
+ return{dur,bpm,P,ph,beats,tempoSteady,maxDev,down:dph,key,chords:chords.map(c=>({t0:beats[c.b0],t1:c.b1<nB?beats[c.b1]:dur,r:c.c?.r??-1,q:c.c?.q||''})),grid}}
 const SONGX=/\.(mp3|wav|m4a|aac|flac|ogg|oga|opus|webm|wma|aiff?)$/i;
 
 /* ---------- learn a song from a recording: Basic Pitch writes down the notes, the analysis above finds beat, key and chords ---------- */
@@ -1433,7 +1509,7 @@ async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBu
   if(buf.byteLength>(/\.(mp3|m4a|aac|ogg|oga|opus|webm|wma)$/i.test(String(name))?60:300)*1048576)throw Object.assign(new Error('This file is too long. Keystage learns songs of up to about 15 minutes; cut a part out in an audio editor first.'),{user:1});
   let ab;try{ab=await ctx.decodeAudioData(buf)}catch{throw Object.assign(new Error('This file could not be read as audio. Try an MP3, M4A, WAV, FLAC or OGG file.'),{user:1})}
   buf=null;const MAXS=15*60,sr=ab.sampleRate,full=ab.length,len=Math.min(full,Math.floor(MAXS*sr));if(len<sr*3)throw Object.assign(new Error('This recording is too short to learn from.'),{user:1});
-  const mono=new Float32Array(len);for(let c=0;c<ab.numberOfChannels;c++){const d=ab.getChannelData(c);for(let i=0;i<len;i++)mono[i]+=d[i]/ab.numberOfChannels}ab=null;
+  let mono=new Float32Array(len);for(let c=0;c<ab.numberOfChannels;c++){const d=ab.getChannelData(c);for(let i=0;i<len;i++)mono[i]+=d[i]/ab.numberOfChannels}ab=null;
   songStep(.03,'Preparing the audio');const oc=new OfflineAudioContext(1,Math.ceil(len/sr*AN_SR),AN_SR),src=oc.createBufferSource(),b1=oc.createBuffer(1,len,sr);b1.copyToChannel(mono,0);src.buffer=b1;src.connect(oc.destination);src.start();
   const x=(await oc.startRendering()).getChannelData(0);if(SG.cancel)throw SGCANCEL;
   const an=await analyzeSong(x,(p,t)=>songStep(.05+p*.25,t),()=>SG.cancel);if(!an)throw SGCANCEL;
@@ -1442,6 +1518,8 @@ async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBu
   if(SG.cancel)throw SGCANCEL;songStep(.96,'Building practice tracks');await anYield();
   const notes=L.noteFramesToTime(L.outputToNotesPoly(fr,on,.5,.3,11)).map(n=>({t:n.startTimeSeconds,d:n.durationSeconds,n:n.pitchMidi,v:n.amplitude}));fr.length=on.length=0;
   await anYield();if(SG.cancel)throw SGCANCEL;
+  /* a free tempo: stretch the recording so its beats land on the steady grid the tracks use */
+  if(an.tempoSteady===false){songStep(.97,'Lining the recording up with the beat');await anYield();const spb=60/(Math.round(6000/an.P)/100),b0=beatPos(0,an.beats);mono=warpAudio(mono,sr,an.beats,an.beats.map((_,i)=>(i-b0)*spb));await anYield();if(SG.cancel)throw SGCANCEL}
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);addBlob(id,sr,mono);idbPut(id,sr,mono);
   SG.last={an,raw:notes,id,dur:mono.length/sr,name:$('#sgname').textContent,cut:len<full};songBuild(songArr());songUI('done')}
  catch(e){if(e===SGCANCEL||SG.cancel){$('#dsong').close();toast('Stopped')}else{if(!e.user)console.error(e);songUI('error',errMsg(e))}}finally{SG.busy=false}}
@@ -1467,7 +1545,8 @@ function tidyHeard(raw){const ns=[...raw].sort((a,b)=>a.t-b.t),out=[],drop=new S
  const last=new Map();ns.forEach((g,i)=>{if(drop.has(i))return;const p=last.get(g.n);if(p&&g.t-(p.t+p.d)<.035&&g.v<p.v*.8){p.d=Math.max(p.d,g.t+g.d-p.t);return}const c={...g};last.set(g.n,c);out.push(c)});return out}
 /* build the project from what learnSong found: a song (tune, chords, bass notes) or a piano piece (both hands, every note) */
 function songBuild(arr){const L=SG.last;if(!L)return;const an=L.an;if(T.on)stop();if(LS.on)lessonExit();
- const back=snap(),bpm=Math.round(6000/an.P)/100,spb=60/bpm,sig=4,tD=an.beats[an.down]??an.beats[0]??0,pre=tD>.05?Math.ceil(tD/(sig*spb)-1e-6):0,B=t=>pre*sig+(t-tD)/spb,fl=flatKey(an.key.root,an.key.mode),NM=fl?FLATS:NAMES;
+ const back=snap(),bpm=Math.round(6000/an.P)/100,spb=60/bpm,sig=4,tD=an.beats[an.down]??an.beats[0]??0,steady=an.tempoSteady!==false,lead=steady?tD/spb:an.down-beatPos(0,an.beats),pre=tD>.05?Math.ceil(lead/sig-1e-6):0,
+  B=steady?t=>pre*sig+(t-tD)/spb:t=>pre*sig+beatPos(t,an.beats)-an.down,fl=flatKey(an.key.root,an.key.mode),NM=fl?FLATS:NAMES;
  const q=b=>Math.round(b*4)/4,notes=[];for(const n of(arr==='piano'?tidyHeard(L.raw):L.raw)){const t=q(B(n.t)),e=q(B(n.t+n.d));if(t<0||n.n<21||n.n>108)continue;notes.push({t,n:n.n,v:clamp(.45+.55*n.v,.2,1),d:Math.max(.25,e-t)})}
  notes.sort((a,b)=>a.t-b.t||b.n-a.n);
  const chords=[],lh=[],marks=[];let prev=null;
@@ -1482,11 +1561,11 @@ function songBuild(arr){const L=SG.last;if(!L)return;const an=L.an;if(T.on)stop(
  const o=mkVox('Original');o.color='#a3a6b0';o.vol=.85;Object.assign(o.patch,{gain:0,lowcut:20,air:0,comp:0,rev:0,dly:0,pump:0});o.clips=[{t:Math.max(0,B(0)),b:L.id,o:Math.max(0,-B(0))*spb,l:L.dur}];
  S.tracks=tr;S.vox=[o];S.sel=0;S.vsel=-1;S.bpm=bpm;S.sig=sig;S.loop={on:false,a:0,b:sig*4};S.head=0;S.chords=marks;S.name=L.name.slice(0,80)||'Song';
  S.perf.root=NAMES[an.key.root];S.perf.scale=an.key.mode==='maj'?'Major':'Natural minor';projPath=null;if(KS)KS.newDoc().catch(()=>{});afterReplace(back);afterLoad();R.x0=0;drawRoll();renderModes();
- SG.res={bpm,key:NM[an.key.root]+(an.key.mode==='maj'?' major':' minor'),dur:L.dur,mel:nmel,chords:marks.length,cut:L.cut,steady:an.grid,arr};songResults()}
+ SG.res={bpm,key:NM[an.key.root]+(an.key.mode==='maj'?' major':' minor'),dur:L.dur,mel:nmel,chords:marks.length,cut:L.cut,steady,arr};songResults()}
 /* result dialog: summary, chord sheet, practice */
 function songResults(){const r=SG.res;if(!r)return;const m=Math.floor(r.dur/60),s=Math.round(r.dur%60);
  $('#sgarr').value=r.arr;$('#sgpr').innerHTML=(r.arr==='piano'?[['Right hand','Right hand'],['Left hand','Left hand'],['both','Both hands']]:[['Melody','The tune'],['Chords','The chords'],['Left hand','The left hand']]).map(([k,l],i)=>`<button class="tb${i?'':' pri'}" data-pr="${k}">${l}</button>`).join('');
- $('#sgsum').textContent=`${r.bpm} BPM · ${r.key} · ${m}:${String(s).padStart(2,'0')} · ${r.chords} chord changes · ${r.mel} ${r.arr==='piano'?'right-hand':'melody'} notes`+(r.cut?' · only the first 15 minutes':'');
+ $('#sgsum').textContent=`${r.bpm} BPM · ${r.key} · ${m}:${String(s).padStart(2,'0')} · ${r.chords} chord changes · ${r.mel} ${r.arr==='piano'?'right-hand':'melody'} notes`+(r.steady?'':' · the tempo follows the player (the recording is lined up with the beat)')+(r.cut?' · only the first 15 minutes':'');
  const bars=Math.ceil(songEnd()/S.sig),rows=[];for(let b=0;b<bars;b++){const a=b*S.sig,e=a+S.sig,here=S.chords.filter(c=>c.t>=a&&c.t<e),last=[...S.chords].reverse().find(c=>c.t<a);
   const names=here.length?here.map(c=>c.n):last?['%']:['–'];rows.push(`<button class="cs" data-b="${a}" title="Bar ${b+1}"><small>${b+1}</small>${names.map(esc).join(' ')}</button>`)}
  $('#sgsheet').innerHTML=rows.join('');sectionOpts($('#sgsec'),S.tracks[0])}

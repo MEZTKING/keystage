@@ -21,7 +21,8 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
 * **Learn a song from audio**: File → Learn a song from audio (Ctrl+Shift+O), or Learn → Open a song.
   Open an MP3, M4A, WAV, FLAC or OGG you have, and Keystage finds the tempo, key, chords and notes,
   then writes it out as a song (Melody, Chords, Left hand) or as a piano piece (Right hand and Left
-  hand, every note), with a chord sheet and an Original track with the recording. Practise any part eight bars at a time, with the original playing along at your lesson
+  hand, every note), with a chord sheet and an Original track with the recording. If the player's tempo moves (rubato, speeding up, slowing down), Keystage follows the beat and
+  lines the recording up with it. Practise any part eight bars at a time, with the original playing along at your lesson
   tempo (pitch kept). Everything runs on your PC; nothing is uploaded. Transcription by ear is a
   starting point: it is best on clear recordings and solo piano or guitar.
 * **Club music**: House, Deep House and UK Garage in Compose and in the backing band, club sounds
