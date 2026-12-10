@@ -969,7 +969,7 @@ dp.querySelector('form').addEventListener('submit',()=>{const nm=$('#pname').val
 /* ---------- boot ---------- */
 function renderAll(){ui();renderRack();renderTracks();renderModes();if(KEYEL[21])keyLabels(false);drawRoll();updPos(S.head);$('#xname').value=S.name;liveUI()}
 function start(hot){let ok=false;if(hot&&hot.tracks)ok=load(hot);if(!ok){try{ok=load(JSON.parse(localStorage.getItem('keystage-project')||'null'))}catch{}}if(!ok)demo();
- buildKeys();renderAll();keyLabels();requestAnimationFrame(()=>{drawRoll();fitRoll();drawRoll()});
+ buildKeys();renderAll();keyLabels();voxFetch(true);requestAnimationFrame(()=>{drawRoll();fitRoll();drawRoll()});
   }
 
 /* ---------- desktop: audio settings ---------- */
@@ -1367,7 +1367,7 @@ if(KS){KS.onMenu(c=>{if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{
  KS.onImportMidi(o=>{if(isObj(o)&&o.data instanceof ArrayBuffer)importMidiBytes(new Uint8Array(o.data),String(o.name||'MIDI file'))});
  KS.onNotice?.(m=>toast(m.slice(0,200)));
  KS.version().then(v=>{$('#ver').textContent='Keystage '+v+' · Help → Check for updates'}).catch(()=>{})}
-start({});voxFetch(true);
+start({});
 try{const d=JSON.parse(localStorage.getItem('keystage-doc')||'null');if(isObj(d)&&typeof d.sig==='string')savedSig=d.sig}catch{}
 if(savedSig===null){savedSig=projSig();try{localStorage.setItem('keystage-doc',JSON.stringify({sig:savedSig}))}catch{}}checkDirty();
 if(KS)KS.docPath().then(p=>{projPath=typeof p==='string'?p:null}).catch(()=>{});
