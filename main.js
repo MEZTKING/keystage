@@ -18,6 +18,7 @@ const APP_URL = 'app://keystage/index.html';
 
 const MAX_READ = 64 * 1024 * 1024;      // largest MIDI file we will open
 const MAX_SONG = 512 * 1024 * 1024;     // largest song file (recorded vocals are kept inside it)
+const MAX_AUDIO = 400 * 1024 * 1024;    // largest audio file to learn a song from
 const MAX_WRITE = 2 * 1024 * 1024 * 1024; // largest single export
 
 let win = null;
@@ -231,6 +232,7 @@ function buildMenu() {
       item('Save as…', 'saveas', 'CmdOrCtrl+Shift+S'),
       { type: 'separator' },
       item('Import MIDI file…', 'importmidi', 'CmdOrCtrl+I'),
+      item('Learn a song from audio…', 'learnsong', 'CmdOrCtrl+Shift+O'),
       { type: 'separator' },
       item('Export window…', 'export', 'CmdOrCtrl+E'),
       item('Export mix…', 'exportmix'),
@@ -259,6 +261,7 @@ function buildMenu() {
     { label: '&Track', submenu: [
       item('Compose…', 'compose', 'CmdOrCtrl+G'),
       item('Add track', 'addtrack'),
+      item('Add vocal track', 'addvocal'),
       item('Duplicate track', 'duptrack'),
       { type: 'separator' },
       item('Sound panel', 'tab-sound'),
@@ -456,6 +459,16 @@ handle('open-project', async () => {
   try { b = readLimited(p, MAX_SONG); } catch (err) { throw new Error(`Could not open ${path.basename(p)}. ${err.message}`); }
   rememberDir(p);
   return { token: issueToken(p), name: path.basename(p), text: b.toString('utf8') };
+});
+
+handle('open-audio', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Learn a song from audio', defaultPath: startDir(), filters: [{ name: 'Audio', extensions: ['mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus', 'webm', 'aif', 'aiff'] }, { name: 'All files', extensions: ['*'] }], properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const p = r.filePaths[0];
+  let b;
+  try { b = readLimited(p, MAX_AUDIO); } catch (err) { throw new Error(`Could not open ${path.basename(p)}. ${err.message}`); }
+  rememberDir(p);
+  return { name: path.basename(p), data: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
 });
 
 handle('open-midi', async () => {

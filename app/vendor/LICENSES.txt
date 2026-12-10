@@ -1,0 +1,25 @@
+Third-party code in this folder
+================================
+
+basicpitch.js
+  A browser bundle of:
+  - Basic Pitch (TypeScript) by Spotify AB, https://github.com/spotify/basic-pitch-ts
+    Licensed under the Apache License, Version 2.0.
+  - TensorFlow.js (tfjs-core, tfjs-converter, tfjs-backend-webgl, tfjs-backend-cpu)
+    by Google LLC, https://github.com/tensorflow/tfjs
+    Licensed under the Apache License, Version 2.0.
+
+bpmodel.js
+  The Basic Pitch note-detection model (graph model and weights) by Spotify AB,
+  embedded as data. Licensed under the Apache License, Version 2.0.
+
+Keystage bundles these unmodified apart from packaging (minified into one file;
+the model weights are base64-encoded so the app can load them without network access).
+
+You may obtain a copy of the Apache License, Version 2.0 at
+  http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed
+under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+CONDITIONS OF ANY KIND, either express or implied. See the License for the
+specific language governing permissions and limitations under the License.

@@ -13,16 +13,22 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
 * **Vocals**: + Vocal adds a vocal track. Record your voice from any microphone over the beat, then
   move and trim takes in the editor. Each vocal track has a chain (low cut, air, compression, reverb,
   echo) with Natural, Pop, Club and Dry settings. Takes are saved inside the song file.
+* **Learn a song from audio**: File → Learn a song from audio (Ctrl+Shift+O), or Learn → Open a song.
+  Open an MP3, M4A, WAV, FLAC or OGG you have, and Keystage finds the tempo, key, chords and notes,
+  then builds Melody, Chords and Left hand tracks, a chord sheet, and an Original track with the
+  recording. Practise any part eight bars at a time, with the original playing along at your lesson
+  tempo (pitch kept). Everything runs on your PC; nothing is uploaded. Transcription by ear is a
+  starting point: it is best on clear recordings and solo piano or guitar.
 * **Club music**: House, Deep House and UK Garage in Compose and in the backing band, club sounds
   (House Kit, Club Stab, Rolling Bass, Garage Organ, Deep Keys, Vox Chop, Club Pad) and a
   sidechain Pump knob on every sound that ducks it on each beat while the song plays.
 
 ## Install
 
-* **Keystage-Setup-1.3.0.exe**: installs for your user only (no admin rights needed), adds
+* **Keystage-Setup-1.4.0.exe**: installs for your user only (no admin rights needed), adds
   Start-menu and desktop shortcuts, and makes `.ksproj` songs open in Keystage when double-clicked.
   Uninstall from *Settings → Apps*. Your songs and settings are kept.
-* **Keystage-1.3.0-portable.exe**: runs without installing. Handy on a USB stick.
+* **Keystage-1.4.0-portable.exe**: runs without installing. Handy on a USB stick.
 
 The app isn't code-signed, so Windows SmartScreen may say "Windows protected your PC".
 Click **More info → Run anyway**. This happens once.
@@ -42,11 +48,11 @@ Needs Node.js 20 or newer.
 ```
 npm install
 npm start          # run from source
-npm run dist       # builds dist\Keystage-Setup-1.3.0.exe and the portable exe
+npm run dist       # builds dist\Keystage-Setup-1.4.0.exe and the portable exe
 ```
 
 The `build/installer.nsi` script is an alternative installer that `makensis` can compile on
-Linux (`cd build && makensis -DVERSION=1.3.0 installer.nsi`) after
+Linux (`cd build && makensis -DVERSION=1.4.0 installer.nsi`) after
 `npx electron-builder --win portable` has produced `dist/win-unpacked`.
 
 ## Project layout
@@ -54,6 +60,8 @@ Linux (`cd build && makensis -DVERSION=1.3.0 installer.nsi`) after
 * `main.js`: window, menus, file dialogs, close-without-saving prompt, file associations
 * `preload.js`: the narrow, safe bridge between the page and the file system
 * `app/`: the studio itself (audio engine, UI, encoders), bundled font and MP3 encoder
+* `app/vendor/`: the note finder used by Learn a song: Spotify's Basic Pitch model running on
+  TensorFlow.js (both Apache-2.0, see `app/vendor/LICENSES.txt`), loaded only when you learn a song
 * `phone/`: the local server and the page a phone opens to play along (runs only while sharing;
   every address carries a secret that changes each time). `qrcode.js` is Kazuhiko Arase's QR code
   generator (MIT licence).

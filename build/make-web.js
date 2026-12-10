@@ -38,4 +38,8 @@ js = swap(js, "$('#xnote').textContent='Files are rendered offline at full quali
 
 html = swap(html, '<script src="app.js"></script>', '<script>\n' + js.replace(/<\/script/gi, '<\\/script') + '\n</script>', 'script tag');
 fs.writeFileSync(out, html);
+// The note finder used by "Learn a song" loads on demand from vendor/ next to the page.
+const vout = path.join(path.dirname(path.resolve(out)), 'vendor');
+fs.mkdirSync(vout, { recursive: true });
+for (const f of fs.readdirSync(path.join(APP, 'vendor'))) fs.copyFileSync(path.join(APP, 'vendor', f), path.join(vout, f));
 console.log('wrote ' + out + ' (' + html.length + ' bytes)');
