@@ -13,7 +13,41 @@ bpmodel.js
   The Basic Pitch note-detection model (graph model and weights) by Spotify AB,
   embedded as data. Licensed under the Apache License, Version 2.0.
 
-Keystage bundles these unmodified apart from packaging (minified into one file;
+grand-v4.js, grand-v9.js, grand-v14.js (the Concert Grand sound)
+  Salamander Grand Piano V3 by Alexander Holm, https://archive.org/details/SalamanderGrandPianoV3
+  Licensed under Creative Commons Attribution 3.0 (CC BY 3.0),
+  http://creativecommons.org/licenses/by/3.0/
+  Changes: three of the sixteen velocity layers (4, 9 and 14), via the @audio-samples/piano-velocity
+  packages by Jan Forst (MIT); each sample shortened to at most 12 seconds with a 2-second fade-out,
+  re-encoded as Ogg Vorbis and embedded as base64.
+
+abcjs.js (sheet music)
+  abcjs 6.7.3 by Paul Rosen and Gregory Dyke, https://github.com/paulrosen/abcjs
+  Unmodified minified build. Licensed under the MIT License:
+
+  Copyright (c) 2009-2026 Paul Rosen and Gregory Dyke
+  
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+  
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+  
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+  THE SOFTWARE.
+  
+  **This text is from: http://opensource.org/licenses/MIT**
+
+Keystage bundles basicpitch.js and bpmodel.js unmodified apart from packaging (minified into one file;
 the model weights are base64-encoded so the app can load them without network access).
 
 You may obtain a copy of the Apache License, Version 2.0 at

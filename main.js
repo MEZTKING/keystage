@@ -220,7 +220,7 @@ function buildMenu() {
   const recent = prefs.recent.length
     ? [...prefs.recent.map(p => ({ label: p.replace(/&/g, '&&'), click: () => openRecent(p) })), { type: 'separator' }, { label: 'Clear recent', click: () => { prefs.recent = []; savePrefs(); app.clearRecentDocuments(); buildMenu(); } }]
     : [{ label: 'No recent songs', enabled: false }];
-  const view = [item('Stage view', 'stage', 'CmdOrCtrl+L'), { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }];
+  const view = [item('Stage view', 'stage', 'CmdOrCtrl+L'), item('Sheet music', 'sheet', 'CmdOrCtrl+Shift+M'), item('Falling notes', 'fall'), { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }];
   if (!app.isPackaged) view.push({ type: 'separator' }, { role: 'toggleDevTools' });
   const tpl = [
     { label: '&File', submenu: [

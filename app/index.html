@@ -81,6 +81,7 @@ input[type=text],input[type=number],input.tn{user-select:text;-webkit-user-selec
 .led.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
 .dmap{font-size:13px;color:var(--mu);margin:-4px 0 8px}
 .keywrap{overflow-x:auto;background:#09090b;border-radius:12px;padding:10px 10px 0;box-shadow:inset 0 2px 10px #000;scrollbar-width:thin}
+#fall{display:block;margin:0 auto;height:clamp(150px,34vh,420px);border-bottom:2px solid #2a2a30}body.fall .rack{display:none}#fallb.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .keys{position:relative;height:200px;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 auto}
 .keys:before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:#7d1e10;z-index:3;border-radius:2px}
 .wk{position:absolute;top:0;width:var(--wk);height:100%;background:linear-gradient(#fcfaf4,#f1ecdf 82%,#ddd6c6);border:1px solid #8f8a7f;border-top:0;border-radius:0 0 6px 6px;box-shadow:inset 0 -7px 0 #d9d2c1}
@@ -220,6 +221,11 @@ body.rackc .rack .rh{margin-bottom:0}
 .stars{color:#f2c14e;font-size:20px;letter-spacing:2px}
 .tb.lrn{color:#bff3e2;border-color:#2c5a4c;background:#14231f;font-weight:700}
 dialog.wide{width:880px;max-width:min(880px,95vw)}
+dialog.sheetd{width:1100px;max-width:96vw}
+.shscroll{height:min(64vh,720px);overflow-y:auto;background:#fbfaf6;border-radius:10px;padding:8px 10px}
+#sheet svg{color:#1b1b1f}.sheet-hl{color:#c2410c;fill:#c2410c;stroke:#c2410c}.sheet-hl-rect{fill:rgba(255,196,0,.28)}
+@media print{html.psheet body>*:not(#dsheet){display:none!important}html.psheet #dsheet{position:static;border:0;width:auto;max-width:none;max-height:none;background:#fff;color:#000}
+ html.psheet #dsheet::backdrop{display:none}html.psheet #dsheet .dh,html.psheet .shbar,html.psheet .shnote{display:none}html.psheet .shscroll{height:auto;overflow:visible;padding:0}}
 .lprog{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mu)}
 .lprog .bar{flex:1;height:8px;border-radius:4px;background:#0d0e12;border:1px solid var(--ln);overflow:hidden}
 .lprog .bar i{display:block;height:100%;background:#57d38c}
@@ -309,7 +315,7 @@ body.stage .kb{flex:1 1 auto}
     <div class="ch1"><b id="lt"></b><span id="lsp" class="lsp"></span><span class="sp"></span>
       <span class="seg" id="lmode"><button class="sb" data-m="wait">Learn the notes</button><button class="sb" data-m="time">Play in time</button></span>
       <label class="st" id="ltempo">Tempo <input type="range" id="lbpm" min="40" max="160" step="1" aria-label="Lesson tempo"><b id="lbpmv"></b></label>
-      <button class="sb acc" id="lgo">Start</button><button class="sb" id="llisten">Listen</button><button class="sb" id="lorig" hidden title="Hear the original recording along with you, at the lesson tempo">Original</button><button class="sb" id="lrestart">Restart</button><button class="sb" id="lexit">Exit lesson</button>
+      <button class="sb acc" id="lgo">Start</button><button class="sb" id="llisten">Listen</button><button class="sb" id="lorig" hidden title="Hear the original recording along with you, at the lesson tempo">Original</button><button class="sb" id="lacc" hidden title="Keystage plays the other hand while you practise this one">Other hand</button><button class="sb" id="lrestart">Restart</button><button class="sb" id="lexit">Exit lesson</button>
     </div>
     <p class="ltx"><span id="ltxt"></span> <b id="lfb" class="lfb"></b></p>
     <div class="lnotes" id="lnotes"></div>
@@ -331,10 +337,10 @@ body.stage .kb{flex:1 1 auto}
     <label class="st" title="Play a second sound: below a split point, or together with every note">Split <select id="spm" aria-label="Split or layer"><option value="off">Off</option><option value="split">Split</option><option value="layer">Layer</option></select></label>
     <span class="st band" title="A backing band that follows your chords. Start or stop with the ` key, fill with Shift+`">Band <select id="bsty" aria-label="Band style"></select><button class="sb wide" id="bgo">Start band</button><button class="sb wide" id="bfill" title="Drum fill (Shift+`)">Fill</button><b id="bchord" class="bch" title="The chord the band is playing">—</b></span>
     <button class="sb wide" id="phb" hidden title="Play a second instrument from your phone">Phone</button>
-    <button class="sb wide" id="stageb" title="Large keyboard and live controls, without the editor (Ctrl+L)">Stage view</button>
+    <button class="sb wide" id="fallb" aria-pressed="false" title="Notes fall onto the keys they belong to, like a piano tutorial video">Falling notes</button><button class="sb wide" id="stageb" title="Large keyboard and live controls, without the editor (Ctrl+L)">Stage view</button>
   </div>
   <div class="dmap" id="dmap" hidden></div>
-  <div class="keywrap" id="kw"><div class="keys" id="keys"></div></div>
+  <div class="keywrap" id="kw"><canvas id="fall" hidden aria-label="Falling notes"></canvas><div class="keys" id="keys"></div></div>
 </section>
 
 <section class="arr" aria-label="Arrangement">
@@ -426,10 +432,18 @@ body.stage .kb{flex:1 1 auto}
     <fieldset class="lsongf"><legend>Learn any song</legend><p class="note">Open a song you have as an audio file (MP3, M4A, WAV, FLAC or OGG). Keystage finds its tempo, key, chords and tune, writes them out as tracks you can practise, and keeps the recording to play along with.</p><button class="tb pri" id="lsong">Open a song…</button><input type="file" id="sfile" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" hidden></fieldset>
     <div class="lprog" id="lprog"></div>
     <div id="lpath"></div>
-    <fieldset><legend>Practise your own song</legend><label class="f">Track <select id="lptr"></select></label><label class="f">Part <select id="lpsec"></select></label><button class="tb" id="lpgo">Practise this part</button></fieldset>
+    <fieldset><legend>Practise your own song</legend><label class="f">Track <select id="lptr"></select></label><label class="f">Part <select id="lpsec"></select></label><button class="tb" id="lpgo">Practise this part</button><button class="tb" id="lpsheet">Sheet music</button></fieldset>
   </div>
 </dialog>
 
+<dialog id="dsheet" class="wide sheetd" aria-labelledby="shtitle">
+  <div class="dh"><h2 id="shtitle">Sheet music</h2><button class="sb" data-close>Close</button></div>
+  <div class="db">
+    <div class="row shbar"><label class="f">Top staff <select id="shtop"></select></label><label class="f">Bottom staff <select id="shbot"></select></label><button class="tb pri" id="shplay">Play / stop</button><button class="tb" id="shprint">Print…</button></div>
+    <div class="shscroll"><div id="sheet"></div></div>
+    <p class="note shnote">Written out from the notes in the tracks, rounded to sixteenth notes. The bar being played is highlighted.</p>
+  </div>
+</dialog>
 <dialog id="dsong" class="wide">
   <div class="dh"><h2>Learn a song: <span id="sgname"></span></h2><button class="sb" data-close>Close</button></div>
   <div class="db">
@@ -438,7 +452,7 @@ body.stage .kb{flex:1 1 auto}
     <div id="sgres" hidden>
       <p class="sgsum" id="sgsum"></p>
       <div class="sgsheet" id="sgsheet" aria-label="Chord sheet: click a bar to play from there"></div>
-      <fieldset><legend>Practise</legend><label class="f">Part <select id="sgsec"></select></label><button class="tb pri" data-pr="Melody">The tune (right hand)</button><button class="tb" data-pr="Chords">The chords</button><button class="tb" data-pr="Left hand">The left hand</button><button class="tb" id="sgplay">Play the song</button></fieldset>
+      <fieldset><legend>Arrange and practise</legend><label class="f">Write it out as <select id="sgarr"><option value="song">A song: tune, chords and bass notes</option><option value="piano">A piano piece: both hands, every note</option></select></label><label class="f">Part <select id="sgsec"></select></label><span id="sgpr"></span><button class="tb" id="sgplay">Play the song</button><button class="tb" id="sgsheet2">Sheet music</button></fieldset>
       <p class="note">The tracks are Melody, Chords, Left hand, All notes (muted) and Original, the recording itself. Transcription by ear is a starting point: it is most accurate on clear recordings and solo piano or guitar, and less so on busy mixes. Fix any wrong notes in the piano roll, and compare with the Original track. In lessons, the Original button plays the recording along with you at your lesson tempo.</p>
     </div>
   </div>
@@ -485,6 +499,7 @@ body.stage .kb{flex:1 1 auto}
       <div><span>Save song / save as</span><kbd>Ctrl+S / Ctrl+Shift+S</kbd></div>
       <div><span>New / open song</span><kbd>Ctrl+N / Ctrl+O</kbd></div>
       <div><span>Import MIDI file</span><kbd>Ctrl+I</kbd></div>
+      <div><span>Sheet music</span><kbd>Ctrl+Shift+M</kbd></div>
       <div><span>Learn a song from an audio file</span><kbd>Ctrl+Shift+O</kbd></div>
       <div><span>Export window</span><kbd>Ctrl+E</kbd></div>
       <div><span>Audio and MIDI settings</span><kbd>Ctrl+,</kbd></div>
@@ -494,6 +509,7 @@ body.stage .kb{flex:1 1 auto}
       <div><span>Knob reset</span><kbd>Double-click</kbd></div>
     </div>
     <p class="note">Click a key near its front edge to play louder, near the back to play softer. A USB or Bluetooth MIDI keyboard works too; it is picked up as soon as it is plugged in. Pick the track you want to play in the track list; the rack edits that track's sound. Your session is kept automatically between launches; use Save (Ctrl+S) to keep songs as .ksproj files you can back up, share and double-click to open.</p>
+    <p class="note">The Concert Grand, Mellow Grand and Bright Grand sounds are recordings of the Salamander Grand Piano by Alexander Holm (CC BY 3.0). Learn a song uses Spotify's Basic Pitch and TensorFlow.js (Apache 2.0); sheet music is drawn with abcjs (MIT).</p>
   </div>
 </dialog>
 
