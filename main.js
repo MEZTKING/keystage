@@ -18,7 +18,7 @@ const APP_URL = 'app://keystage/index.html';
 
 const MAX_READ = 64 * 1024 * 1024;      // largest MIDI file we will open
 const MAX_SONG = 512 * 1024 * 1024;     // largest song file (recorded vocals are kept inside it)
-const MAX_AUDIO = 400 * 1024 * 1024;    // largest audio file to learn a song from
+const MAX_AUDIO = 300 * 1024 * 1024;    // largest audio file to learn a song from
 const MAX_WRITE = 2 * 1024 * 1024 * 1024; // largest single export
 
 let win = null;

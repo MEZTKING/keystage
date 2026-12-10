@@ -288,6 +288,8 @@ const fromI16=a=>{const o=new Float32Array(a.length);for(let i=0;i<a.length;i++)
 function b64(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)}
 function unb64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
 const usedBlobs=()=>new Set(S.vox.flatMap(v=>v.clips.map(c=>c.b)));
+/* drop takes from memory that neither the song nor its undo history uses (they stay in IndexedDB until the next start) */
+function blobGC(){const keep=usedBlobs();for(const j of [...UND,...RED])for(const m of String(j).matchAll(/"b":"([^"\\]+)"/g))keep.add(m[1]);for(const id of [...BLOBS.keys()])if(!keep.has(id))BLOBS.delete(id)}
 function audioOut(){const o={};usedBlobs().forEach(id=>{const b=BLOBS.get(id);if(b)o[id]={sr:b.sr,d:b64(new Uint8Array(toI16(b.d).buffer))}});return o}
 function loadAudio(src,vox){const want=new Set(vox.flatMap(v=>v.clips.map(c=>c.b)));for(const id of want){const a=src[id];if(!isObj(a)||typeof a.d!=='string'||BLOBS.has(id))continue;const sr=Math.round(nf(a.sr,0,8000,192000));if(!sr)continue;
  try{const u=unb64(a.d),f=fromI16(new Int16Array(u.buffer,0,u.length>>1));addBlob(id,sr,f);idbPut(id,sr,f)}catch(e){console.error(e)}}}
@@ -790,7 +792,7 @@ $('#undo').onclick=undo;$('#redo').onclick=redo;
 function setBpm(v){v=clamp(Math.round(v*100)/100,30,300);if(!isFinite(v)||v===S.bpm)return;S.bpm=v;if(T.on)anchor(T.time,T.pos);A.mix&&A.mix.update(S.fx);ui();save()}
 $('#bpm').addEventListener('change',e=>{const v=Math.round(+e.target.value*100)/100;if(!isFinite(v)||!v){ui();return}if(clamp(v,30,300)!==S.bpm)pushUndo();setBpm(v);e.target.value=S.bpm});
 $('#bpm').addEventListener('blur',()=>{$('#bpm').value=S.bpm});
-let taps=[];$('#tap').onclick=()=>{const t=performance.now();taps=taps.filter(x=>t-x<2500);taps.push(t);if(taps.length>=3){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1);undoSoon('tap');setBpm(60000/iv)}};
+let taps=[];$('#tap').onclick=()=>{const t=performance.now();taps=taps.filter(x=>t-x<2500);taps.push(t);if(taps.length>=3){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1);undoSoon('tap');setBpm(Math.round(60000/iv))}};
 $('#sig').onchange=e=>{pushUndo();e.target.blur();S.sig=+e.target.value;S.loop.a=Math.floor(S.loop.a/S.sig)*S.sig;S.loop.b=Math.max(S.loop.a+S.sig,Math.ceil(S.loop.b/S.sig)*S.sig);ui();drawRoll();save()};
 $('#octd').onclick=()=>setOct(S.oct-1);$('#octu').onclick=()=>setOct(S.oct+1);$('#veld').onclick=()=>setVel(S.vel-8);$('#velu').onclick=()=>setVel(S.vel+8);
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;renderRack()});
@@ -956,7 +958,7 @@ $('#psv').onclick=()=>saveProject();$('#psva').onclick=()=>saveProject(true);$('
 $('#pop').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)openText({text:await f.text(),name:f.name})};
 $('#mimp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importMidiBytes(new Uint8Array(await f.arrayBuffer()),f.name)};
 $('#pnew').onclick=newProject;
-function afterLoad(){R.sel.clear();R.vc=null;voxFetch();if(A.mix)A.mix.update(S.fx);applyAll();$('#xname').value=S.name;renderAll();keyLabels();fitRoll();R.x0=0;drawRoll();save()}
+function afterLoad(){blobGC();R.sel.clear();R.vc=null;voxFetch();if(A.mix)A.mix.update(S.fx);applyAll();$('#xname').value=S.name;renderAll();keyLabels();fitRoll();R.x0=0;drawRoll();save()}
 $('#xname').addEventListener('input',e=>{S.name=e.target.value.slice(0,80);save()});
 $('#song').onclick=()=>{$('#expb').click();$('#xname').focus();$('#xname').select()};
 $('#xfmt').onchange=()=>{const m=$('#xfmt').value==='mp3';$('#xbits').disabled=m;$('#xkbps').disabled=!m};
@@ -1245,9 +1247,9 @@ function lessonStart(les,custom){if(T.on)stop();panic();bandHalt();lessonClean()
  fitOct(LS.steps);
  keyLabels(false);renderModes();if(S.tab==='play')renderRack();
  if(les.band){LV.band.style=les.band;BAND.prog=les.prog?les.prog.map(([r,q])=>({root:r,q,iv:CQ.find(c=>c[0]===q)[1]})):null;if(les.bpm)setBpm(les.bpm);bandUI();bandToggle(true)}
- $('#coach').hidden=false;$('#lbpm').value=LS.bpm;coachUI();lessonReset()}
+ $('#coach').hidden=false;$('#lbpm').max=Math.max(160,Math.ceil(LS.bpm));$('#lbpm').value=LS.bpm;coachUI();lessonReset()}
 function lessonClean(){origStop();LS.timers.forEach(clearTimeout);LS.timers=[];clearInterval(LS.tick);LS.tick=null;LS.run=null;document.querySelectorAll('#keys .go,#keys .nx,#keys .ok,#keys .bad').forEach(e=>e.classList.remove('go','nx','ok','bad'))}
-function lessonExit(){if(!LS.on)return;lessonClean();if(LS.les.band){bandHalt();BAND.prog=LS.saved.band}
+function lessonExit(){if(!LS.on)return;lessonClean();origFree();if(LS.les.band){bandHalt();BAND.prog=LS.saved.band}
  Object.assign(S.perf,LS.saved.perf);S.oct=LS.saved.oct;LS.on=false;LS.les=null;$('#coach').hidden=true;keyLabels(false);renderModes();liveUI();if(S.tab==='play')renderRack();save()}
 function lessonReset(){lessonClean();LS.i=0;LS.miss=0;LS.fin=false;$('#lres').hidden=true;$('#lgo').hidden=LS.mode!=='time';$('#lgo').textContent='Start';
  if(LS.mode==='free')LS.run={notes:0,inScale:0};lessonHint();lessonNotes();lessonStatus()}
@@ -1301,7 +1303,7 @@ function lessonListen(){const ctx=audio(),tr=cur(),spb=60/LS.bpm;lessonClean();c
   LS.timers.push(setTimeout(()=>{s.n.forEach(n=>flashKey(n,'ok'));LS.i=j;lessonMark()},(t-ctx.currentTime)*1000))});
  LS.timers.push(setTimeout(()=>lessonReset(),(LS.steps.reduce((m,s)=>Math.max(m,s.t+s.d),0)*spb+.4)*1000))}
 $('#lmode').onclick=e=>{const m=e.target.closest('[data-m]')?.dataset.m;if(!m)return;e.target.blur();LS.mode=m;coachUI();lessonReset()};
-$('#lbpm').oninput=e=>{LS.bpm=+e.target.value;$('#lbpmv').textContent=LS.bpm;if(LS.mode==='time'&&!LS.run?.t0)lessonStatus()};
+$('#lbpm').oninput=e=>{const nat=LS.les?.bpm||0;let v=+e.target.value;if(nat&&Math.abs(v-nat)<.75)v=nat;LS.bpm=v;$('#lbpmv').textContent=LS.bpm;if(LS.mode==='time'&&!LS.run?.t0)lessonStatus()};
 $('#lbpm').onchange=e=>e.target.blur();
 $('#lgo').onclick=e=>{e.currentTarget.blur();timeStart()};
 $('#llisten').onclick=e=>{e.currentTarget.blur();lessonListen()};
@@ -1407,24 +1409,26 @@ async function learnSongOpen(){if(SG.busy)return;if(KS){let r;try{r=await KS.ope
 $('#sfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)learnSong(await f.arrayBuffer(),f.name)};
 function songStep(p,t){$('#sgbar').style.width=Math.round(clamp(p,0,1)*100)+'%';if(t)$('#sgst').textContent=t}
 function songUI(st,msg){const d=$('#dsong');d.dataset.st=st;$('#sgwork').hidden=st!=='work';$('#sgres').hidden=st!=='done';$('#sgerr').hidden=st!=='error';if(st==='error')$('#sgerr').textContent=msg;$('#sgcancel').hidden=st!=='work'}
-async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBuffer)||!buf.byteLength)return toast('That file is empty');if(!await confirmDiscard())return;
+async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBuffer)||!buf.byteLength)return toast('That file is empty');if(!await confirmDiscard())return;if(LS.on)lessonExit();
  SG.busy=true;SG.cancel=false;document.querySelectorAll('dialog[open]').forEach(d=>d.close());songUI('work');$('#sgname').textContent=baseName(String(name||'Song')).replace(SONGX,'');songStep(0,'Opening the file');$('#dsong').showModal();
- try{const ctx=audio();if(T.on)stop();panic();let ab;try{ab=await ctx.decodeAudioData(buf.slice(0))}catch{throw Object.assign(new Error('This file could not be read as audio. Try an MP3, M4A, WAV, FLAC or OGG file.'),{user:1})}
-  const MAXS=15*60,sr=ab.sampleRate,len=Math.min(ab.length,Math.floor(MAXS*sr));if(len<sr*3)throw Object.assign(new Error('This recording is too short to learn from.'),{user:1});
-  const mono=new Float32Array(len);for(let c=0;c<ab.numberOfChannels;c++){const d=ab.getChannelData(c);for(let i=0;i<len;i++)mono[i]+=d[i]/ab.numberOfChannels}
+ try{const ctx=audio();if(T.on)stop();panic();bandHalt();blobGC();
+  if(buf.byteLength>(/\.(mp3|m4a|aac|ogg|oga|opus|webm|wma)$/i.test(String(name))?60:300)*1048576)throw Object.assign(new Error('This file is too long. Keystage learns songs of up to about 15 minutes; cut a part out in an audio editor first.'),{user:1});
+  let ab;try{ab=await ctx.decodeAudioData(buf)}catch{throw Object.assign(new Error('This file could not be read as audio. Try an MP3, M4A, WAV, FLAC or OGG file.'),{user:1})}
+  buf=null;const MAXS=15*60,sr=ab.sampleRate,full=ab.length,len=Math.min(full,Math.floor(MAXS*sr));if(len<sr*3)throw Object.assign(new Error('This recording is too short to learn from.'),{user:1});
+  const mono=new Float32Array(len);for(let c=0;c<ab.numberOfChannels;c++){const d=ab.getChannelData(c);for(let i=0;i<len;i++)mono[i]+=d[i]/ab.numberOfChannels}ab=null;
   songStep(.03,'Preparing the audio');const oc=new OfflineAudioContext(1,Math.ceil(len/sr*AN_SR),AN_SR),src=oc.createBufferSource(),b1=oc.createBuffer(1,len,sr);b1.copyToChannel(mono,0);src.buffer=b1;src.connect(oc.destination);src.start();
   const x=(await oc.startRendering()).getChannelData(0);if(SG.cancel)throw SGCANCEL;
   const an=await analyzeSong(x,(p,t)=>songStep(.05+p*.25,t),()=>SG.cancel);if(!an)throw SGCANCEL;
   songStep(.31,'Loading the note finder');const {L,bp,gpu}=await bpLoad();const fr=[],on=[];
   await bp.evaluateModel(x,(f,o)=>{fr.push(...f);on.push(...o)},p=>{if(SG.cancel)throw SGCANCEL;songStep(.33+p*.62,'Writing down the notes'+(gpu?'':' (this PC has no graphics acceleration here, so it takes longer)'))});
   if(SG.cancel)throw SGCANCEL;songStep(.96,'Building practice tracks');await anYield();
-  const notes=L.noteFramesToTime(L.outputToNotesPoly(fr,on,.5,.3,11)).map(n=>({t:n.startTimeSeconds,d:n.durationSeconds,n:n.pitchMidi,v:n.amplitude}));
-  songBuild(an,notes,mono,sr,$('#sgname').textContent,len<ab.length);songUI('done')}
+  const notes=L.noteFramesToTime(L.outputToNotesPoly(fr,on,.5,.3,11)).map(n=>({t:n.startTimeSeconds,d:n.durationSeconds,n:n.pitchMidi,v:n.amplitude}));fr.length=on.length=0;
+  await anYield();if(SG.cancel)throw SGCANCEL;songBuild(an,notes,mono,sr,$('#sgname').textContent,len<full);songUI('done')}
  catch(e){if(e===SGCANCEL||SG.cancel){$('#dsong').close();toast('Stopped')}else{if(!e.user)console.error(e);songUI('error',errMsg(e))}}finally{SG.busy=false}}
 $('#sgcancel').onclick=()=>{SG.cancel=true;$('#sgst').textContent='Stopping…'};
 $('#dsong').addEventListener('cancel',e=>{if(SG.busy){e.preventDefault();SG.cancel=true}});
 $('#dsong').addEventListener('close',()=>{if(SG.busy)SG.cancel=true});
-function songBuild(an,raw,mono,sr,name,cut){const back=snap(),bpx=60/an.P,bpm=Math.abs(bpx-Math.round(bpx))<.05?Math.round(bpx):Math.round(bpx*100)/100,spb=60/bpm,sig=4,tD=an.beats[an.down]??an.beats[0]??0,pre=tD>.05?Math.ceil(tD/(sig*spb)-1e-6):0,B=t=>pre*sig+(t-tD)/spb,fl=flatKey(an.key.root,an.key.mode),NM=fl?FLATS:NAMES;
+function songBuild(an,raw,mono,sr,name,cut){if(T.on)stop();const back=snap(),bpm=Math.round(6000/an.P)/100,spb=60/bpm,sig=4,tD=an.beats[an.down]??an.beats[0]??0,pre=tD>.05?Math.ceil(tD/(sig*spb)-1e-6):0,B=t=>pre*sig+(t-tD)/spb,fl=flatKey(an.key.root,an.key.mode),NM=fl?FLATS:NAMES;
  const q=b=>Math.round(b*4)/4,notes=[];for(const n of raw){const t=q(B(n.t)),e=q(B(n.t+n.d));if(t<0||n.n<21||n.n>108)continue;notes.push({t,n:n.n,v:clamp(.45+.55*n.v,.2,1),d:Math.max(.25,e-t)})}
  notes.sort((a,b)=>a.t-b.t||b.n-a.n);
  /* the tune: the highest note at each moment, above G3; a lower note that starts under a held higher one is accompaniment */
@@ -1461,14 +1465,17 @@ function practise(tr,a=0,b=Infinity){const ns=tr.notes.filter(n=>n.t>=a-1e-6&&n.
  S.sel=S.tracks.indexOf(tr);S.vsel=-1;renderAll();const sec=isFinite(b)?` · bars ${a/S.sig+1}–${Math.ceil(b/S.sig)}`:'';
  lessonStart({t:'Practise: '+tr.name+sec,x:'The notes light up on the keyboard; play them with the computer keys, the mouse or a MIDI keyboard.'+(st.length<steps.length?' (The first 400 steps.)':''),steps:st,bpm:S.bpm,src:{a:t0,b:end}},true)}
 /* the original recording during a lesson: rendered for the section, played slower or faster with its pitch kept */
-const ORIG={el:null,url:null,tm:[]};
+const ORIG={el:null,tm:[],tok:null,ck:'',cu:null};
 const hasVoxIn=(a,b)=>S.vox.some(v=>audible(v)&&v.clips.some(c=>c.t<b&&c.t+c.l/spb()>a));
-function origStop(){ORIG.tm.forEach(clearTimeout);ORIG.tm=[];if(ORIG.el){ORIG.el.pause();ORIG.el.removeAttribute('src');ORIG.el=null}if(ORIG.url){URL.revokeObjectURL(ORIG.url);ORIG.url=null}}
-async function origPlay(from,to,ctxStart){origStop();const tok={};ORIG.tok=tok;from=Math.max(0,from);const ctx=audio(),rate=LS.bpm/S.bpm;
- let buf;try{buf=await render({sr:44100,a:from,b:to,tail:.3,voxOnly:true})}catch(e){console.error(e);return}if(ORIG.tok!==tok||!LS.on)return;
- const url=URL.createObjectURL(new Blob([wavEnc(buf,16)],{type:'audio/wav'})),el=new Audio(url);ORIG.url=url;ORIG.el=el;el.preservesPitch=true;el.playbackRate=clamp(rate,.25,4);if(AUD.sink&&el.setSinkId)el.setSinkId(AUD.sink).catch(()=>{});
- const go=()=>{if(ORIG.el!==el)return;const off=Math.max(0,(ctx.currentTime-ctxStart)*rate);el.currentTime=off;el.play().catch(()=>{});
-  ORIG.tm.push(setTimeout(()=>{if(ORIG.el!==el||el.paused)return;const want=(ctx.currentTime-ctxStart)*rate;if(Math.abs(el.currentTime-want)>.04)el.currentTime=want+.01},500))};
+function origStop(){ORIG.tok=null;ORIG.tm.forEach(clearTimeout);ORIG.tm=[];if(ORIG.el){ORIG.el.pause();ORIG.el.removeAttribute('src');ORIG.el=null}}
+/* the rendered section is kept while the lesson lasts, so Restart and Listen start at once */
+function origFree(){origStop();if(ORIG.cu)URL.revokeObjectURL(ORIG.cu);ORIG.cu=null;ORIG.ck=''}
+async function origPlay(from,to,ctxStart){origStop();const tok={};ORIG.tok=tok;from=Math.max(0,from);const ctx=audio(),rate=clamp(LS.bpm/S.bpm,.25,4),key=[from,to,S.bpm,JSON.stringify(S.vox)].join('|');
+ if(ORIG.ck!==key){if(ORIG.cu)URL.revokeObjectURL(ORIG.cu);ORIG.cu=null;ORIG.ck='';let buf;try{buf=await render({sr:44100,a:from,b:to,tail:.3,voxOnly:true})}catch(e){console.error(e);return}
+  if(ORIG.tok!==tok||!LS.on)return;ORIG.cu=URL.createObjectURL(new Blob([wavEnc(buf,16)],{type:'audio/wav'}));ORIG.ck=key}
+ const el=new Audio(ORIG.cu);ORIG.el=el;el.preservesPitch=true;el.playbackRate=rate;if(AUD.sink&&el.setSinkId)el.setSinkId(AUD.sink).catch(()=>{});
+ const sync=()=>{if(ORIG.el!==el||el.paused)return;const want=(ctx.currentTime-ctxStart)*rate;if(Math.abs(el.currentTime-want)>.04)el.currentTime=want+.01};
+ const go=()=>{if(ORIG.el!==el)return;el.currentTime=Math.max(0,(ctx.currentTime-ctxStart)*rate);el.play().catch(()=>{});ORIG.tm.push(setTimeout(sync,500),setInterval(sync,3000))};
  const wait=(ctxStart-ctx.currentTime)*1000;if(wait>5)ORIG.tm.push(setTimeout(go,wait));else go()}
 
 /* ---------- phone as an instrument (desktop app): each phone plays its own sound ---------- */
@@ -1521,7 +1528,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),addvocal:addVox,band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
-if(KS){KS.onMenu(c=>{if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});
+if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});
  KS.onImportMidi(o=>{if(isObj(o)&&o.data instanceof ArrayBuffer)importMidiBytes(new Uint8Array(o.data),String(o.name||'MIDI file'))});
  KS.onNotice?.(m=>toast(m.slice(0,200)));
  KS.version().then(v=>{$('#ver').textContent='Keystage '+v+' · Help → Check for updates'}).catch(()=>{})}
