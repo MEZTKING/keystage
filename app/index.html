@@ -224,6 +224,7 @@ body.rackc .rack .rh{margin-bottom:0}
 .stars{color:#f2c14e;font-size:20px;letter-spacing:2px}
 .tb.lrn{color:#bff3e2;border-color:#2c5a4c;background:#14231f;font-weight:700}
 dialog.wide{width:880px;max-width:min(880px,95vw)}
+dialog.mixd{width:1100px;max-width:96vw}.mxwrap{overflow-x:auto;padding-bottom:6px}.mxrow{display:flex;gap:8px;align-items:stretch}.mxs{flex:none;width:118px;background:var(--pn2);border:1px solid var(--ln);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:center}.mxs.muted{opacity:.55}.mxm{border-color:var(--acc)}.mxn{width:100%;border-top:3px solid var(--ln);padding-top:4px;text-align:center;overflow:hidden}.mxn b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mxn small{display:block;font-size:11px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mxk{display:grid;grid-template-columns:1fr 1fr;gap:2px;min-height:10px}.mxk .knob{transform:scale(.78);margin:-8px -6px}.mxf{display:flex;gap:6px;align-items:center;height:156px}.mxf canvas{border-radius:3px}.mxf input{writing-mode:vertical-lr;direction:rtl;height:150px;width:26px;accent-color:var(--acc)}.mxv{font-size:12px;font-variant-numeric:tabular-nums;opacity:.8}.mxb{display:flex;gap:4px}.mxb .sb{min-width:34px;padding:0 6px}.mxb .m.on{background:#e8c25a;color:#111}.mxb .s.on{background:var(--acc);color:#fff}
 dialog.sheetd{width:1100px;max-width:96vw}
 .shscroll{height:min(64vh,720px);overflow-y:auto;background:#fbfaf6;border-radius:10px;padding:8px 10px}
 #sheet svg{color:#1b1b1f}.sheet-hl{color:#c2410c;fill:#c2410c;stroke:#c2410c}.sheet-hl-rect{fill:rgba(255,196,0,.28)}
@@ -341,7 +342,7 @@ body.stage .kb{flex:1 1 auto}
     <label class="st" title="Play a second sound: below a split point, or together with every note">Split <select id="spm" aria-label="Split or layer"><option value="off">Off</option><option value="split">Split</option><option value="layer">Layer</option></select></label>
     <span class="st band" title="A backing band that follows your chords. Start or stop with the ` key, fill with Shift+`">Band <select id="bsty" aria-label="Band style"></select><button class="sb wide" id="bgo">Start band</button><button class="sb wide" id="bfill" title="Drum fill (Shift+`)">Fill</button><b id="bchord" class="bch" title="The chord the band is playing">—</b></span>
     <button class="sb wide" id="phb" hidden title="Play a second instrument from your phone">Phone</button>
-    <button class="sb wide" id="fallb" aria-pressed="false" title="Notes fall onto the keys they belong to, like a piano tutorial video">Falling notes</button><button class="sb wide" id="stageb" title="Large keyboard and live controls, without the editor (Ctrl+L)">Stage view</button>
+    <button class="sb wide" id="fallb" aria-pressed="false" title="Notes fall onto the keys they belong to, like a piano tutorial video">Falling notes</button><button class="sb wide" id="mixb" title="Level, EQ, pan and effect sends for every track (Ctrl+M)">Mixer</button><button class="sb wide" id="stageb" title="Large keyboard and live controls, without the editor (Ctrl+L)">Stage view</button>
   </div>
   <div class="dmap" id="dmap" hidden></div>
   <div class="keywrap" id="kw"><canvas id="fall" hidden aria-label="Falling notes"></canvas><div class="keys" id="keys"></div></div>
@@ -448,6 +449,10 @@ body.stage .kb{flex:1 1 auto}
     <p class="note shnote">Written out from the notes in the tracks, rounded to sixteenth notes. The bar being played is highlighted.</p>
   </div>
 </dialog>
+<dialog id="dmix" class="wide mixd" aria-labelledby="mxtitle">
+  <div class="dh"><h2 id="mxtitle">Mixer</h2><button class="sb" data-close>Close</button></div>
+  <div class="db"><div class="mxwrap"><div id="mxs" class="mxrow"></div></div><p class="note">Each track's level, tone (high, mid and low EQ), position left to right, and how much goes to the reverb and delay. Double-click a fader to reset it. Ctrl+M opens this.</p></div>
+</dialog>
 <dialog id="dsong" class="wide">
   <div class="dh"><h2>Learn a song: <span id="sgname"></span></h2><button class="sb" data-close>Close</button></div>
   <div class="db">
@@ -504,6 +509,7 @@ body.stage .kb{flex:1 1 auto}
       <div><span>New / open song</span><kbd>Ctrl+N / Ctrl+O</kbd></div>
       <div><span>Import MIDI file</span><kbd>Ctrl+I</kbd></div>
       <div><span>Sheet music</span><kbd>Ctrl+Shift+M</kbd></div>
+<div><span>Mixer</span><kbd>Ctrl+M</kbd></div>
       <div><span>Learn a song from an audio file</span><kbd>Ctrl+Shift+O</kbd></div>
       <div><span>Export window</span><kbd>Ctrl+E</kbd></div>
       <div><span>Audio and MIDI settings</span><kbd>Ctrl+,</kbd></div>
