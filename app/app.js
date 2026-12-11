@@ -1559,7 +1559,31 @@ async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBu
 $('#sgcancel').onclick=()=>{SG.cancel=true;$('#sgst').textContent='Stopping…'};
 $('#dsong').addEventListener('cancel',e=>{if(SG.busy){e.preventDefault();SG.cancel=true}});
 $('#dsong').addEventListener('close',()=>{if(SG.busy)SG.cancel=true});
-const ARRK='keystage-arr',songArr=()=>{try{return localStorage.getItem(ARRK)==='piano'?'piano':'song'}catch{return'song'}};
+const ARRK='keystage-arr',ARRS=['song','piano','band'],songArr=()=>{try{const v=localStorage.getItem(ARRK);return ARRS.includes(v)?v:'song'}catch{return'song'}};
+/* band arrangement: the parts go to instruments like the ones heard in the recording */
+const FAMS={'piano':['Concert Grand','Concert Grand'],'electric piano':['Tine Piano','Tine Piano'],'organ':['Tonewheel Organ','Tonewheel Organ'],'acoustic guitar':['Acoustic Guitar','Acoustic Guitar'],
+ 'electric guitar':['Clean Electric Guitar','Clean Electric Guitar'],'distorted guitar':['Overdrive Guitar','Overdrive Guitar'],'strings':['Violin','String Ensemble'],'brass':['Trumpet','Brass Section'],'sax':['Alto Sax','Tenor Sax'],
+ 'flute/winds':['Flute','Clarinet'],'synth lead':['Saw Lead','Supersaw'],'synth pad':['Polysynth Pad','Polysynth Pad'],'vocals':['Voice Oohs',null],'choir':['Choir Aahs','Choir Aahs']};
+const heardList=L=>{const o=L?.inst?.overall;if(!o?.length)return'';return o.filter(x=>x.score>=.25).slice(0,5).map(x=>x.family).filter((f,i,a)=>a.indexOf(f)===i).join(', ')};
+const DRUMK={kick:36,snare:38,hhc:42,hho:46,crash:47,ride:42,tomH:45,tomM:43,tomL:41};
+function bandArrange(L,notes,chords,lh,B,q){const fam=(L.inst?.overall||[]).filter(x=>x.score>=.2).map(x=>x.family),has=f=>fam.includes(f),
+  electro=(has('synth lead')||has('synth pad'))&&!has('acoustic guitar')&&!has('distorted guitar')&&!has('strings');
+ /* lead: the singer's line if there is one, else the first melodic instrument heard; chords: the first harmonic instrument that is not the lead */
+ const melodic=['vocals','sax','brass','flute/winds','synth lead','distorted guitar','electric guitar','strings','piano','electric piano','organ','acoustic guitar'],harmonic=['piano','electric piano','acoustic guitar','electric guitar','distorted guitar','organ','strings','synth pad','synth lead','choir','brass'];
+ const lf=fam.find(f=>melodic.includes(f))||'piano',cf=fam.find(f=>harmonic.includes(f)&&f!==lf&&FAMS[f][1])||(lf==='piano'?'electric piano':'piano');
+ const lead=FAMS[lf][0],comp=FAMS[cf][1];
+ const mel=[];for(const n of notes){if(n.n<55)continue;const l=mel[mel.length-1];if(l&&Math.abs(l.t-n.t)<1e-6)continue;if(l&&l.t+l.d>n.t+1e-6){if(n.n<l.n)continue;l.d=Math.max(.25,n.t-l.t)}mel.push({...n})}
+ /* chords played twice a bar, strummed on a guitar */
+ const strum=/Guitar/.test(comp),ch=[];for(const c of chords){const e=c.t+c.d;for(let s=c.t;s<e-.2;s+=2){const ord=chords.filter(x=>Math.abs(x.t-c.t)<1e-6).sort((a,b)=>a.n-b.n),j=ord.indexOf(c);const off=strum?j*.03:0;ch.push({t:s+off,n:c.n,v:clamp(c.v*(s===c.t?1:.85),.2,1),d:Math.max(.2,Math.min(2,e-s)-.05-off)})}}
+ /* bass: the lowest note heard at each moment; if the note finder heard too little down there, the chord roots */
+ const bass=[];for(const n of notes){if(n.n>52||n.n<28)continue;const l=bass[bass.length-1];if(l&&Math.abs(l.t-n.t)<1e-6){if(n.n<l.n)Object.assign(l,n);continue}if(l&&l.t+l.d>n.t)l.d=Math.max(.25,n.t-l.t);bass.push({...n})}
+ const span=Math.max(1,(notes.length?notes[notes.length-1].t:0)/4);let bl=bass;
+ if(bass.length<span*.5)bl=lh.flatMap(r=>{let n=r.n;while(n>43)n-=12;const o=[{t:r.t,n,v:.8,d:Math.min(r.d,1.9)}];if(r.d>2.5)o.push({t:r.t+2,n,v:.72,d:Math.min(r.d-2,1.9)});return o});
+ const bs=electro?'Analog Bass':has('acoustic guitar')&&!has('electric guitar')&&!has('distorted guitar')?'Upright Bass':'Finger Bass';
+ const tr=[[lead,'Lead',mel,.72],[comp,'Chords',ch,.5],[bs,'Bass',bl,.8]];
+ const D=L.drums;if(D?.present&&D.hits?.length){const seen=new Set(),dn=[];for(const h of D.hits){const t=q(B(h.t)),n=DRUMK[h.k];if(t<0||n==null)continue;const key=t+':'+n;if(seen.has(key))continue;seen.add(key);dn.push({t,n,v:clamp(.35+.65*(h.v??.8),.2,1),d:.25})}
+  dn.sort((a,b)=>a.t-b.t);if(dn.length)tr.push([electro?'House Kit':'Studio Kit','Drums',dn,.8])}
+ tr.push(['Concert Grand','All notes',notes,.5,1]);return{tr,nmel:mel.length}}
 /* split piano notes between the hands: each group of notes that start together is cut where it best fits each hand's recent position and reach */
 function splitHands(ns){const r=[],l=[],by=new Map(),avg=g=>g.reduce((a,n)=>a+n.n,0)/g.length;let cr=67,cl=48;
  for(const n of ns){const g=by.get(n.t);if(g)g.push(n);else by.set(n.t,[n])}
@@ -1588,17 +1612,18 @@ function songBuild(arr){const L=SG.last;if(!L)return;const an=L.an;if(T.on)stop(
    const r=c.r<5?48+c.r:36+c.r;lh.push({t:s,n:r,v:.7,d:Math.max(.25,e-s-.05)});s=e}});
  const mk=(p,nm,ns,vol,col)=>{const t=mkTrack(fpatch(p),nm);t.notes=ns.slice(0,MAXN);t.vol=vol;t.color=col;return t};let tr,nmel;
  if(arr==='piano'){const h=splitHands(notes);nmel=h.r.length;tr=[mk('Concert Grand','Right hand',h.r,.8,COLORS[0]),mk('Concert Grand','Left hand',h.l,.72,COLORS[1]),mk('Electric Piano','Chords',chords,.45,COLORS[2])];tr[2].mute=true}
+ else if(arr==='band'){const bd=bandArrange(L,notes,chords,lh,B,q);nmel=bd.nmel;tr=bd.tr.map(([p,nm,ns,vol],i)=>mk(p,nm,ns,vol,COLORS[i%COLORS.length]));tr.forEach((t,i)=>{if(bd.tr[i][4])t.mute=true})}
  else{/* the tune: the highest note at each moment, above G3; a lower note that starts under a held higher one is accompaniment */
   const mel=[];for(const n of notes){if(n.n<55)continue;const l=mel[mel.length-1];if(l&&Math.abs(l.t-n.t)<1e-6)continue;if(l&&l.t+l.d>n.t+1e-6){if(n.n<l.n)continue;l.d=Math.max(.25,n.t-l.t)}mel.push({...n})}nmel=mel.length;
   tr=[mk('Concert Grand','Melody',mel,.7,COLORS[0]),mk('Electric Piano','Chords',chords,.45,COLORS[1]),mk('Concert Grand','Left hand',lh,.5,COLORS[2]),mk('Soft Piano','All notes',notes,.5,COLORS[3])];tr[3].mute=true}
  const o=mkVox('Original');o.color='#a3a6b0';o.vol=.85;Object.assign(o.patch,{gain:0,lowcut:20,air:0,comp:0,rev:0,dly:0,pump:0});o.clips=[{t:Math.max(0,B(0)),b:L.id,o:Math.max(0,-B(0))*spb,l:L.dur}];
  S.tracks=tr;S.vox=[o];S.sel=0;S.vsel=-1;S.bpm=bpm;S.sig=sig;S.loop={on:false,a:0,b:sig*4};S.head=0;S.chords=marks;S.name=L.name.slice(0,80)||'Song';
  S.perf.root=NAMES[an.key.root];S.perf.scale=an.key.mode==='maj'?'Major':'Natural minor';projPath=null;if(KS)KS.newDoc().catch(()=>{});afterReplace(back);afterLoad();R.x0=0;drawRoll();renderModes();
- SG.res={bpm,key:NM[an.key.root]+(an.key.mode==='maj'?' major':' minor'),dur:L.dur,mel:nmel,chords:marks.length,cut:L.cut,steady,arr};songResults()}
+ SG.res={bpm,key:NM[an.key.root]+(an.key.mode==='maj'?' major':' minor'),dur:L.dur,mel:nmel,chords:marks.length,cut:L.cut,steady,arr,heard:heardList(L)};songResults()}
 /* result dialog: summary, chord sheet, practice */
 function songResults(){const r=SG.res;if(!r)return;const m=Math.floor(r.dur/60),s=Math.round(r.dur%60);
- $('#sgarr').value=r.arr;$('#sgpr').innerHTML=(r.arr==='piano'?[['Right hand','Right hand'],['Left hand','Left hand'],['both','Both hands']]:[['Melody','The tune'],['Chords','The chords'],['Left hand','The left hand']]).map(([k,l],i)=>`<button class="tb${i?'':' pri'}" data-pr="${k}">${l}</button>`).join('');
- $('#sgsum').textContent=`${r.bpm} BPM · ${r.key} · ${m}:${String(s).padStart(2,'0')} · ${r.chords} chord changes · ${r.mel} ${r.arr==='piano'?'right-hand':'melody'} notes`+(r.steady?'':' · the tempo follows the player (the recording is lined up with the beat)')+(r.cut?' · only the first 15 minutes':'');
+ $('#sgarr').value=r.arr;$('#sgpr').innerHTML=(r.arr==='piano'?[['Right hand','Right hand'],['Left hand','Left hand'],['both','Both hands']]:r.arr==='band'?[['Lead','The tune'],['Chords','The chords'],['Bass','The bass line']]:[['Melody','The tune'],['Chords','The chords'],['Left hand','The left hand']]).map(([k,l],i)=>`<button class="tb${i?'':' pri'}" data-pr="${k}">${l}</button>`).join('');
+ $('#sgsum').textContent=`${r.bpm} BPM · ${r.key} · ${m}:${String(s).padStart(2,'0')} · ${r.chords} chord changes · ${r.mel} ${r.arr==='piano'?'right-hand':'melody'} notes`+(r.steady?'':' · the tempo follows the player (the recording is lined up with the beat)')+(r.heard?' · heard: '+r.heard:'')+(r.cut?' · only the first 15 minutes':'');
  const bars=Math.ceil(songEnd()/S.sig),rows=[];for(let b=0;b<bars;b++){const a=b*S.sig,e=a+S.sig,here=S.chords.filter(c=>c.t>=a&&c.t<e),last=[...S.chords].reverse().find(c=>c.t<a);
   const names=here.length?here.map(c=>c.n):last?['%']:['–'];rows.push(`<button class="cs" data-b="${a}" title="Bar ${b+1}"><small>${b+1}</small>${names.map(esc).join(' ')}</button>`)}
  $('#sgsheet').innerHTML=rows.join('');sectionOpts($('#sgsec'),S.tracks[0])}
@@ -1606,13 +1631,13 @@ $('#sgsheet').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;$('#
 $('#sgsheet2').onclick=()=>openSheet();$('#lpsheet').onclick=()=>openSheet();$('#sgplay').onclick=()=>{$('#dsong').close();seek(0);R.x0=0;play(false)};
 $('#sgpr').onclick=e=>{const b=e.target.closest('[data-pr]');if(!b)return;const k=b.dataset.pr,f=n=>S.tracks.find(t=>t.name===n),trs=k==='both'?[f('Right hand'),f('Left hand')].filter(Boolean):[f(k)].filter(Boolean);
  if(!trs.some(t=>t.notes.length))return toast('That part has no notes');const[a,z]=$('#sgsec').value.split(':').map(Number);practise(trs,a,z)};
-$('#sgarr').onchange=e=>{const v=e.target.value==='piano'?'piano':'song';try{localStorage.setItem(ARRK,v)}catch{}if(SG.last){const sec=$('#sgsec').value;songBuild(v);$('#sgsec').value=sec;if($('#sgsec').selectedIndex<0)$('#sgsec').selectedIndex=0}};
+$('#sgarr').onchange=e=>{const v=ARRS.includes(e.target.value)?e.target.value:'song';try{localStorage.setItem(ARRK,v)}catch{}if(SG.last){const sec=$('#sgsec').value;songBuild(v);$('#sgsec').value=sec;if($('#sgsec').selectedIndex<0)$('#sgsec').selectedIndex=0}};
 /* sections of a track for practice: eight bars at a time, the loop, or the whole thing */
 function sectionOpts(sel,tr){const prevV=sel.value,o=[],sig=S.sig,end=Math.max(songEnd(),sig);
  if(tr&&tr.notes.length){for(let a=0;a<end;a+=sig*8){const b=Math.min(end,a+sig*8);if(tr.notes.some(n=>n.t>=a&&n.t<b))o.push([`${a}:${b}`,`Bars ${a/sig+1}–${Math.ceil(b/sig)}`])}}
  if(S.loop.on)o.unshift([`${S.loop.a}:${S.loop.b}`,`The loop (bars ${S.loop.a/sig+1}–${Math.ceil(S.loop.b/sig)})`]);o.push(['0:Infinity','The whole track']);
  sel.innerHTML=o.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');if(o.some(x=>x[0]===prevV))sel.value=prevV}
-const PARTNER={'Right hand':'Left hand','Left hand':'Right hand','Melody':'Left hand'};
+const PARTNER={'Right hand':'Left hand','Left hand':'Right hand','Melody':'Left hand','Lead':'Bass','Bass':'Lead'};
 function partnerOf(trs){if(trs.length!==1)return[];const w=PARTNER[trs[0].name],p=w&&S.tracks.find(t=>t.name===w&&t!==trs[0]&&t.notes.length);if(p)return[p];
  if(trs[0].name==='Left hand'){const m=S.tracks.find(t=>t.name==='Melody'&&t.notes.length);if(m)return[m]}return[]}
 function practise(tr,a=0,b=Infinity,acc){const trs=(Array.isArray(tr)?tr:[tr]).filter(Boolean);if(!trs.length)return;acc=acc||partnerOf(trs);

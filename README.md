@@ -1,6 +1,6 @@
 # Keystage (Windows desktop app)
 
-A music studio you play from your computer keyboard: over 40 sounds, multitrack recording,
+A music studio you play from your computer keyboard: over 170 sounds, including 128 recorded instruments, multitrack recording,
 piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stems and one-shot samples.
 
 * **Play live**: eight quick sounds on F2–F9, split or layer a second sound, and a backing band
@@ -18,10 +18,17 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   each note onto its key, like a piano tutorial video. Sheet music (Ctrl+Shift+M) writes any two tracks
   out on a grand staff, highlights the bar being played, and prints. Practise one hand while Keystage
   plays the other, or both hands together.
+* **Real instruments**: guitars (classical, acoustic, jazz, clean, overdrive, distortion), basses
+  (upright, finger, pick, fretless, slap), violin, cello and string sections, brass, saxophones,
+  flutes and clarinets, organs, mallets, world instruments and three studio drum kits, all recorded
+  (the General MIDI set, from MuseScore General). Find them under Real instruments, by family, or
+  with the search box. MIDI files open with each track on its own instrument. Compose has Rock band,
+  Acoustic, Jazz, Funk and Orchestral styles played on them.
 * **Learn a song from audio**: File → Learn a song from audio (Ctrl+Shift+O), or Learn → Open a song.
   Open an MP3, M4A, WAV, FLAC or OGG you have, and Keystage finds the tempo, key, chords and notes,
-  then writes it out as a song (Melody, Chords, Left hand) or as a piano piece (Right hand and Left
-  hand, every note), with a chord sheet and an Original track with the recording. If the player's tempo moves (rubato, speeding up, slowing down), Keystage follows the beat and
+  then writes it out as a song (Melody, Chords, Left hand), as a piano piece (Right hand and Left
+  hand, every note) or as a band: Keystage listens for the instruments, puts the tune and chords on
+  matching ones, adds a bass line and writes down the drums (kick, snare, hi-hats, cymbals, toms), with a chord sheet and an Original track with the recording. If the player's tempo moves (rubato, speeding up, slowing down), Keystage follows the beat and
   lines the recording up with it. Practise any part eight bars at a time, with the original playing along at your lesson
   tempo (pitch kept). Everything runs on your PC; nothing is uploaded. Transcription by ear is a
   starting point: it is best on clear recordings and solo piano or guitar.
@@ -68,7 +75,8 @@ Linux (`cd build && makensis -DVERSION=1.5.0 installer.nsi`) after
 * `app/`: the studio itself (audio engine, UI, encoders), bundled font and MP3 encoder
 * `app/vendor/`: the note finder used by Learn a song: Spotify's Basic Pitch model running on
   TensorFlow.js (both Apache-2.0), the Concert Grand recordings (Salamander Grand Piano, CC BY 3.0) and
-  abcjs for sheet music (MIT); see `app/vendor/LICENSES.txt`. Each loads only when it is first needed
+  abcjs for sheet music (MIT), and the recorded instruments in `app/vendor/gm/` (MuseScore General,
+  MIT); see `app/vendor/LICENSES.txt`. Each loads only when it is first needed
 * `phone/`: the local server and the page a phone opens to play along (runs only while sharing;
   every address carries a secret that changes each time). `qrcode.js` is Kazuhiko Arase's QR code
   generator (MIT licence).
