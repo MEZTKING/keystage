@@ -643,16 +643,29 @@ function chordFromNotes(ns){if(!ns.length)return'';const lo=Math.min(...ns),pcs=
  for(const pass of[0,1])for(const r of pcs){const iv=key(pcs.map(p=>(p-r+12)%12));for(const[q,t]of CHT){const tt=pass?t.filter(x=>x!==7):t;if(pass&&(tt.length===t.length||tt.length<3))continue;if(key(tt)!==iv)continue;const sc=(r===bass?2:0)-pass*3-t.length*.01;if(!best||sc>best.sc)best={sc,r,q}}}
  if(!best)return'';return FLATS[best.r]+best.q+(best.r===bass?'':'/'+FLATS[bass])}
 let lchT=0;function liveChord(){cancelAnimationFrame(lchT);lchT=requestAnimationFrame(()=>{const ns=[];downN.forEach(d=>ns.push(...d.n));if(pedal)A.sus.forEach(o=>ns.push(o.n));$('#lchord').textContent=chordFromNotes(ns)})}
+/* ---------- capture: Keystage keeps what you play, so a good idea can become a track after the fact ---------- */
+const CAP={ev:[],open:new Map()};
+function capOn(id,get,vel){if(!A.ctx||(T.on&&T.rec))return;queueMicrotask(()=>{const ns=get();if(!ns.length)return;const now=A.ctx.currentTime,b=T.on?beatAt(now):null,list=ns.map(n=>({n,v:vel,t0:now,t1:null,b0:b,b1:null}));CAP.ev.push(...list);CAP.open.set(id,list);if(CAP.ev.length>6000)CAP.ev.splice(0,CAP.ev.length-5000)})}
+function capOff(id){const l=CAP.open.get(id);if(!l||!A.ctx)return;CAP.open.delete(id);const now=A.ctx.currentTime;l.forEach(e=>{e.t1=now;e.b1=T.on&&e.b0!=null?beatAt(now):null})}
+function capture(){if(!A.ctx||!CAP.ev.length)return toast('Play something first: Capture turns what you just played into a track');if(S.tracks.length>=MAXTR)return toast('A song can have up to '+MAXTR+' tracks');
+ const now=A.ctx.currentTime,ev=CAP.ev;let i=ev.length-1;while(i>0&&ev[i].t0-ev[i-1].t0<6&&now-ev[i-1].t0<600)i--;const ph=ev.slice(i).map(e=>({...e,t1:e.t1??now,b1:e.b1??(T.on&&e.b0!=null?beatAt(now):null)}));
+ const sync=ph.every(e=>e.b0!=null&&e.b1!=null&&e.b0>=0),s=spb();let notes;
+ if(sync)notes=ph.map(e=>({t:Math.max(0,e.b0),n:e.n,v:e.v,d:Math.max(1/32,e.b1-e.b0)}));
+ else{const t0=ph[0].t0,base=Math.floor(Math.max(0,S.head)/S.sig)*S.sig;notes=ph.map(e=>({t:base+(e.t0-t0)/s,n:e.n,v:e.v,d:Math.max(1/32,(e.t1-e.t0)/s)}))}
+ notes=notes.filter(n=>n.n>=0&&n.n<=127).slice(0,MAXN);if(!notes.length)return;pushUndo();const src=cur(),tr=mkTrack(cleanPatch(structuredClone(src&&src.patch&&!src.pseudo?src.patch:fpatch('Concert Grand'))),'Captured');
+ tr.notes=notes;S.tracks.push(tr);S.sel=S.tracks.length-1;S.vsel=-1;applyBus(tr);CAP.ev=[];CAP.open.clear();renderAll();R.x0=Math.max(0,notes[0].t-1);drawRoll();save();
+ toast(`Captured ${notes.length} note${notes.length>1?'s':''} onto a new track`+(sync?'':' at '+Math.round(S.bpm)+' BPM. Change the tempo first if it should be different.'),true)}
 function press(id,n,vel,raw){audio();if(held.has(id))return;liveChord();if($('#dear').open)earHear(raw?n:n+S.perf.trans);PS.last=Date.now();if(!raw)n+=S.perf.trans;const tr=cur();if(!tr)return;if(LS.on)lsDown(id,n);
  const sm=S.perf.split,o2=12*S.perf.sp2o;
  if(sm==='split'&&n<splitAt()){held.set(id,{list:[liveOn(L2(),clamp(n+o2,0,127),vel,n)]});downN.set(id,{n:[n],left:true});bandHear();return}
+ capOn(id,()=>downN.get(id)?.n||[],vel);
  const notes=expand(n);downN.set(id,{n:notes,left:false});const lay=sm==='layer'?notes.map(m=>liveOn(L2(),clamp(m+o2,0,127),vel,null)):[];
  if(S.perf.arp!=='Off'){notes.forEach(m=>{ARP.notes.push({id,n:m,vel,seq:ARP.seq++});light(m,1)});held.set(id,{arp:notes,list:lay});if(!ARP.on)arpStart();bandHear();return}
  held.set(id,{list:notes.map(m=>liveOn(tr,m,vel)).concat(lay)});bandHear()}
 /* lt: the key to light (null for none); a sound-only part records into its own track */
 function liveOn(tr,m,vel,lt=m){const now=A.ctx.currentTime,k=tr.id+':'+m,prev=A.sus.get(k);if(prev){prev.voice.stop(now);recEnd(prev);A.sus.delete(k)}
  const voice=startVoice(tr,m,vel,now);wheelOn(voice);if(lt!=null)light(lt,1);const rt=tr.pseudo?(T.on&&T.rec?tr.recTrack():null):tr;return{tr,n:m,lt,voice,rec:rt?recBegin(rt,m,vel):null}}
-function release(id){const h=held.get(id);if(!h)return;held.delete(id);downN.delete(id);liveChord();if(LS.on)lsUp(id);
+function release(id){const h=held.get(id);if(!h)return;held.delete(id);downN.delete(id);liveChord();capOff(id);if(LS.on)lsUp(id);
  if(h.arp){h.arp.forEach(m=>light(m,-1));ARP.notes=ARP.notes.filter(x=>x.id!==id)}
  h.list.forEach(o=>{if(o.lt!=null)light(o.lt,-1);if(pedal){const k=o.tr.id+':'+o.n,p=A.sus.get(k);if(p&&p!==o){p.voice.stop(A.ctx.currentTime);recEnd(p)}A.sus.set(k,o);return}o.voice.stop(A.ctx.currentTime);recEnd(o)})}
 function setPedal(on){pedal=on;liveChord();$('#susl').classList.toggle('on',on);if(!on&&A.ctx){const now=A.ctx.currentTime;A.sus.forEach(o=>{o.voice.stop(now);recEnd(o)});A.sus.clear()}}
@@ -850,6 +863,7 @@ window.addEventListener('keydown',e=>{const t=e.target,mod=e.ctrlKey||e.metaKey;
  if(t&&t.type==='range'&&/^(Arrow|Home|End|Page)/.test(e.key))return;
  if(mod&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();if(R.sel.size)tsel((e.key==='ArrowUp'?1:-1)*(e.shiftKey?12:1));return}
  if(mod){const k=/^[a-z,]$/i.test(e.key)?e.key.toLowerCase():(GLOBAL[e.code]||({KeyZ:'z',KeyY:'y',KeyA:'a',KeyD:'d',KeyC:'c',KeyX:'x',KeyV:'v',KeyG:'g',KeyL:'l'})[e.code]||'');
+  if(k==='g'&&e.shiftKey){e.preventDefault();openGuitar('tab');return}if(k==='r'&&e.shiftKey){e.preventDefault();capture();return}
   if(k==='m'&&e.shiftKey){e.preventDefault();openSheet();return}if(k==='m'){e.preventDefault();openMixer();return}if(k==='c'||k==='x'||k==='v'||k==='g'||k==='l'){e.preventDefault();({c:copySel,x:cutSel,v:pasteSel,g:openCompose,l:toggleStage})[k]();return}if(k==='n'){e.preventDefault();newProject();return}if(k==='o'){e.preventDefault();e.shiftKey?learnSongOpen():openProject();return}if(k==='i'){e.preventDefault();importMidi();return}if(k==='e'){e.preventDefault();$('#expb').click();return}if(k===','){e.preventDefault();openAudio();return}if(k==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(k==='y'){e.preventDefault();redo()}else if(k==='s'){e.preventDefault();saveProject(e.shiftKey)}else if(k==='a'){e.preventDefault();R.sel=new Set(cur().notes);drawRoll()}else if(k==='d'){e.preventDefault();dupSel()}return}
  if(e.repeat&&(LOW.includes(c)||UP.includes(c)||c==='Space'))return e.preventDefault();
  if(/^F[2-9]$/.test(c)){e.preventDefault();if(!e.repeat)slotKey(+c.slice(1)-2,e.shiftKey);return}
@@ -1645,7 +1659,7 @@ $('#gtview').addEventListener('click',e=>{const b=e.target.closest('[data-ch]');
 $('#gtadd').onclick=gtAddStrum;$('#gtplay').onclick=e=>{e.currentTarget.blur();T.on?stop():play(false)};
 $('#gtcopy').onclick=async()=>{if(!GT.tab)return;const txt=gtTabText(GT.tab,{...gtOpts(),sig:S.sig,chords:S.chords});try{await navigator.clipboard.writeText(txt)}catch{const ta=document.createElement('textarea');ta.value=txt;document.body.append(ta);ta.select();document.execCommand('copy');ta.remove()}toast('Tab copied. Paste it into any text editor (use a fixed-width font).',true)};
 $('#dgt').addEventListener('close',()=>{GT.on=false;gtTunerStop()});
-$('#gtb').onclick=e=>{e.currentTarget.blur();openGuitar()};
+$('#gtb').onclick=e=>{e.currentTarget.blur();openGuitar()};$('#capb').onclick=e=>{e.currentTarget.blur();capture()};
 /* ---------- song sheet: the words with the chords above each line, ready to print ---------- */
 async function openLead(){if($('#ldgt').checked&&typeof gtChordSVG!=='function'){try{await loadJS('vendor/guitar.js')}catch{}}document.querySelectorAll('dialog[open]').forEach(d=>d.close());drawLead();$('#dlead').showModal()}
 function drawLead(){const ch=[...S.chords].sort((a,b)=>a.t-b.t),L=S.lyr.filter(l=>l.t!=null).sort((a,b)=>a.t-b.t),loose=S.lyr.filter(l=>l.t==null),ri=NAMES.indexOf(S.perf.root);
@@ -2593,7 +2607,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
  play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),loop:()=>$('#loop').click(),panic,
- audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
+ audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),capture:()=>capture(),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});

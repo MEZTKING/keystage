@@ -282,6 +282,7 @@ function buildMenu() {
       item('Metronome', 'metro'),
       item('Metronome settings…', 'metrosettings'),
       item('Count-in', 'countin'),
+      item('Capture what I just played', 'capture', 'CmdOrCtrl+Shift+R'),
       item('Loop', 'loop'),
       { type: 'separator' },
       item('Start / stop backing band', 'band', '`'),
