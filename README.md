@@ -53,7 +53,7 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
 * **Split a recording into parts**: the Original track of a learned song (or any audio track: right-click it)
   can be separated into Vocals, Drums, Bass and Other instruments, using Deezer's Spleeter model on
   your PC. Mute the vocals to sing yourself, or the bass or drums to play that part over the band.
-  A whole song takes a few minutes, less with a graphics card.
+  A whole song takes about a minute on a typical PC, with or without a graphics card.
 * **Sing along** (Ctrl+Shift+V): sing while the song plays and your pitch is drawn over the tune, green when
   in tune and orange when off, with a score at the end (an octave up or down counts). Uses the microphone.
 * **Beat maker** (Ctrl+Shift+B): a drum step grid with twelve grooves to start from (rock, funk, hip hop, bossa nova and more), swing, accents, automatic fills every 4 or 8 bars and a crash at each new section. It writes the beat into your drum track for the bars you choose.
@@ -65,6 +65,8 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   computer keys or a MIDI keyboard). Each is written at the playhead, a grid step apart. → adds a rest, Backspace takes one back.
 * **Punch in/out**: turn on Punch (next to Loop) to redo just the bars between the loop markers. Playback
   starts a bar early so you can get ready, only those bars are recorded (notes or voice), and it stops a bar after.
+* **Gap trainer**: right-click the metronome and choose a Gap trainer: the click goes quiet for a bar or more,
+  then comes back, so you can hear whether you kept time on your own.
 * **Practice speed** (Alt+↓ and Alt+↑, or Transport → Practice speed): play the whole song from 50% to 125%
   of its tempo. Recordings and split parts are slowed too and keep their pitch. Click the % under the clock for normal speed.
 * **Practice mixes**: once a recording is split into parts, or a song learned, the mixer and Track → Practice mix

@@ -577,7 +577,7 @@ function openVMenu(j,x,y){tmenu.dataset.v=j;delete tmenu.dataset.i;delete tmenu.
 const STM={cancel:false,busy:false},STN={vocals:'Vocals',drums:'Drums',bass:'Bass',other:'Other instruments'},STC={vocals:'#ff8fa3',drums:'#f59f5b',bass:'#5fd3c6',other:'#8ab4ff'};
 async function stemLoad(){if(!window.KSBP)await loadJS('vendor/basicpitch.js');if(!STM.ready)for(const f of ['stems','stems_4stems_meta','stems_4stems_vocals','stems_4stems_drums','stems_4stems_bass','stems_4stems_other'])
   if(f==='stems'?!window.KSStems:!(window.KS_STEMS&&window.KS_STEMS['4stems']&&(f==='stems_4stems_meta'?window.KS_STEMS['4stems'].meta:window.KS_STEMS['4stems'].w[f.slice(13)])))await loadJS('vendor/stems/'+f+'.js');
- const tf=KSBP.tf;if(!BPNOGL&&tf.getBackend()!=='webgl')try{await tf.setBackend('webgl');await tf.ready()}catch{}if(BPNOGL||tf.getBackend()!=='webgl'){await tf.setBackend('cpu');await tf.ready()}STM.ready=true;return tf}
+ const tf=KSBP.tf;await ksPickBackend(tf,{noGL:BPNOGL});STM.ready=true;return tf}
 function stemStep(p,t){$('#stbar').style.width=Math.round(clamp(p,0,1)*100)+'%';if(t)$('#stst').textContent=t}
 async function voxStems(v){if(SG.busy||STM.busy||!v||!v.clips.length)return;if(S.vox.length+4>MAXV)return toast('Splitting adds 4 audio tracks, and a song can have up to '+MAXV+'. Delete a vocal or audio track first.');
  if(T.on)stop();const src=[...new Set(v.clips.map(c=>c.b0||c.b))];if(src.some(id=>!BLOBS.has(id)))return toast('The recording of this track is not loaded yet. Try again in a moment.');
@@ -588,8 +588,8 @@ async function voxStems(v){if(SG.busy||STM.busy||!v||!v.clips.length)return;if(S
    const out={};for(const k of Object.keys(STN)){const[L,R]=r.stems[k],m=new Float32Array(L.length);for(let i=0;i<L.length;i++)m[i]=(L[i]+R[i])*.5;r.stems[k]=null;
     const nid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);addBlob(nid,r.sr,m);idbPut(nid,r.sr,m);out[k]=nid}
    map.set(id,out);done+=len;await anYield()}return map};
- try{await stemLoad();let map;try{map=await go()}catch(e){if(e&&e.name==='AbortError')throw e;if(BPNOGL)throw e;console.warn('WebGL failed, using the processor',e);BPNOGL=true;KSStems.dispose();
-   window.KS_STEMS=null;STM.ready=false;await stemLoad();done=0;stemStep(0,'Starting again on the processor (slower)');map=await go()}
+ try{await stemLoad();let map;try{map=await go()}catch(e){if(e&&e.name==='AbortError')throw e;if(BPNOGL)throw e;console.warn('WebGL failed, using the processor',e);BPNOGL=true;BPL=null;KSStems.dispose();
+   window.KS_STEMS=null;STM.ready=false;await stemLoad();done=0;stemStep(0,'Starting again without the graphics card');map=await go()}
   pushUndo();let at=S.vox.indexOf(v);if(at<0)at=S.vox.length-1;const made=[];
   for(const k of Object.keys(STN)){const t=mkVox((STN[k]+' ('+v.name+')').slice(0,40));t.stem=k;t.color=STC[k];t.vol=v.vol;t.patch=structuredClone(v.patch);
    t.clips=v.clips.map(c=>{const o={...c},s=map.get(c.b0||c.b)[k];o.b=s;if(c.b0)o.b0=s;return o});made.push(t)}
@@ -817,7 +817,8 @@ function stop(natural){if(!T.on){S.head=S.loop.on?S.loop.a:0;drawRoll();updPos(S
 function tick(){const ctx=A.ctx,hz=ctx.currentTime+.15;applyWraps(recNow());
  if(lpOn()&&T.pos>=S.loop.b-1e-9){T.wraps.push({time:T.time,a:S.loop.a,b:T.pos});T.pos=S.loop.a;anchor(T.time,T.pos);T.vfresh=true}
  const pe=T.punch?T.punch.b+S.sig:Infinity;
- while(T.time<hz){let end=Math.min(T.pos+(hz-T.time)/tspb(),pe),wrap=false;
+ /* a gap smaller than a microsecond would add nothing to the position (float precision) and never close */
+ while(hz-T.time>1e-6){let end=Math.min(T.pos+(hz-T.time)/tspb(),pe),wrap=false;
   if(lpOn()&&T.pos<S.loop.b&&end>=S.loop.b&&T.pos>=S.loop.a-S.sig-1e-6){end=S.loop.b;wrap=true}
   schedule(T.pos,end);T.time+=(end-T.pos)*tspb();T.pos=end;
   if(wrap){T.pos=S.loop.a;anchor(T.time,T.pos);T.vfresh=true;T.wraps.push({time:T.time,a:S.loop.a,b:S.loop.b})}
@@ -825,14 +826,16 @@ function tick(){const ctx=A.ctx,hz=ctx.currentTime+.15;applyWraps(recNow());
   if(!lpOn()&&!T.rec&&T.pos>T.songEnd+.25){T.songEnd=songEnd();if(T.pos>T.songEnd+.25){T.autoT=setTimeout(()=>stop(true),Math.max(0,(T.time-ctx.currentTime)*1000));clearInterval(T.timer);break}}}
  const now=ctx.currentTime;T.sched=T.sched.filter(v=>v.end>now)}
 function schedule(a,b){const s=tspb();
- for(let k=Math.ceil(a-1e-9);k<b;k++){if(S.metro||(T.rec&&k<T.recStart)){const bt=((k%S.sig)+S.sig)%S.sig;click(T.time+(k-a)*s,MET.acc&&bt===0?2:1);if(S.metro&&MET.sub>1&&!(T.rec&&k<T.recStart))for(let j=1;j<MET.sub;j++)click(T.time+(k+j/MET.sub-a)*s,0)}}
+ for(let k=Math.ceil(a-1e-9);k<b;k++){if(S.metro&&metGap(k)&&!(T.rec&&k<T.recStart))continue;if(S.metro||(T.rec&&k<T.recStart)){const bt=((k%S.sig)+S.sig)%S.sig;click(T.time+(k-a)*s,MET.acc&&bt===0?2:1);if(S.metro&&MET.sub>1&&!(T.rec&&k<T.recStart))for(let j=1;j<MET.sub;j++)click(T.time+(k+j/MET.sub-a)*s,0)}}
  if(A.mix.pumps())for(let k=Math.ceil(a-1e-9);k<b;k++)A.mix.duck(T.time+(k-a)*s,s);
  voxSched(a,b,s);moClock(a,b,T.time,s);autoSched(a,b,T.time,s);
  /* replace mode: the old notes of the track being recorded go as the playhead passes them */
  if(T.rec&&!T.vox&&S.perf.recm==='replace'&&T.recNew){const tr=cur(),lo=Math.max(a,T.recStart),hi=T.punch?Math.min(b,T.punch.b):b;if(tr&&!tr.pseudo&&hi>lo){const keep=tr.notes.filter(n=>!(n.t>=lo-1e-6&&n.t<hi&&!T.recNew.has(n)));if(keep.length!==tr.notes.length){if(!pushed){pushUndo();pushed=true}tr.notes=keep;R.sel.clear();drawRoll()}}}
  S.tracks.forEach(tr=>{if(!audible(tr))return;for(const n of tr.notes)if(n.t>=a&&n.t<b){if(n._skip){delete n._skip;continue}const w=T.time+(n.t-a)*s,v=startVoice(tr,n.n,n.v,w);v.stop(w+n.d*s);T.sched.push(v)}})}
 /* lv: 2 the first beat of a bar, 1 a beat, 0 a subdivision */
-const METK='keystage-metro',MET={snd:'beep',vol:1,acc:true,sub:1};try{const v=JSON.parse(localStorage.getItem(METK)||'{}');if(isObj(v)){if(['beep','wood','tick','cow'].includes(v.snd))MET.snd=v.snd;MET.vol=nf(v.vol,1,0,2);MET.acc=v.acc!==false;if([1,2,3,4].includes(v.sub))MET.sub=v.sub}}catch{}
+const METK='keystage-metro',MET={snd:'beep',vol:1,acc:true,sub:1,gap:''};try{const v=JSON.parse(localStorage.getItem(METK)||'{}');if(isObj(v)){if(['beep','wood','tick','cow'].includes(v.snd))MET.snd=v.snd;MET.vol=nf(v.vol,1,0,2);MET.acc=v.acc!==false;if([1,2,3,4].includes(v.sub))MET.sub=v.sub;if(['1,1','2,2','3,1','4,4','2,6'].includes(v.gap))MET.gap=v.gap}}catch{}
+/* gap trainer: counted in bars from where playback started */
+function metGap(k){if(!MET.gap)return false;const[on,off]=MET.gap.split(',').map(Number),bar=Math.floor(k/S.sig)-Math.floor(T.recStart/S.sig);return bar>=0&&((bar%(on+off))+on+off)%(on+off)>=on}
 function click(t,lv){const ctx=A.ctx,g=ctx.createGain(),pk=[.07,.13,.22][lv]*MET.vol,f=[1,1,1.5][lv];if(pk<=0)return;g.connect(A.mix.out);g.gain.setValueAtTime(0,t);
  if(MET.snd==='beep'||MET.snd==='cow'){const o=ctx.createOscillator();o.type=MET.snd==='cow'?'square':'square';o.frequency.value=MET.snd==='cow'?[560,560,800][lv]:[1180*.9,1180,1760][lv];
   let src=o;if(MET.snd==='cow'){const o2=ctx.createOscillator();o2.type='square';o2.frequency.value=o.frequency.value*1.48;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=o.frequency.value*1.6;bp.Q.value=2;o.connect(bp);o2.connect(bp);bp.connect(g);o2.start(t);o2.stop(t+.25)}else o.connect(g);
@@ -840,9 +843,9 @@ function click(t,lv){const ctx=A.ctx,g=ctx.createGain(),pk=[.07,.13,.22][lv]*MET
  if(MET.snd==='wood'){const o=ctx.createOscillator();o.type='sine';o.frequency.setValueAtTime(1500*f*(lv?1:.8),t);o.frequency.exponentialRampToValueAtTime(900*f,t+.03);o.connect(g);g.gain.linearRampToValueAtTime(pk*2.2,t+.0008);g.gain.setTargetAtTime(0,t+.001,.018);o.start(t);o.stop(t+.15);return}
  const n=ctx.createBufferSource(),len=Math.ceil(ctx.sampleRate*.04),bf=ctx.createBuffer(1,len,ctx.sampleRate),d=bf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(len*.12));n.buffer=bf;
  const hp=ctx.createBiquadFilter();hp.type='bandpass';hp.frequency.value=lv===2?5200:3600;hp.Q.value=1.2;n.connect(hp);hp.connect(g);g.gain.linearRampToValueAtTime(pk*3,t+.0005);g.gain.setTargetAtTime(0,t+.001,.02);n.start(t)}
-function openMetro(){$('#metsnd').value=MET.snd;$('#metvol').value=MET.vol;$('#metacc').checked=MET.acc;$('#metsub').value=MET.sub;document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('#dmet').showModal()}
-function metSave(){MET.snd=$('#metsnd').value;MET.vol=+$('#metvol').value;MET.acc=$('#metacc').checked;MET.sub=+$('#metsub').value;try{localStorage.setItem(METK,JSON.stringify(MET))}catch{}}
-['metsnd','metvol','metacc','metsub'].forEach(id=>$('#'+id).addEventListener(id==='metvol'?'input':'change',metSave));
+function openMetro(){$('#metgap').value=MET.gap;$('#metsnd').value=MET.snd;$('#metvol').value=MET.vol;$('#metacc').checked=MET.acc;$('#metsub').value=MET.sub;document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('#dmet').showModal()}
+function metSave(){MET.gap=$('#metgap').value;MET.snd=$('#metsnd').value;MET.vol=+$('#metvol').value;MET.acc=$('#metacc').checked;MET.sub=+$('#metsub').value;try{localStorage.setItem(METK,JSON.stringify(MET))}catch{}}
+['metsnd','metvol','metacc','metsub','metgap'].forEach(id=>$('#'+id).addEventListener(id==='metvol'?'input':'change',metSave));
 $('#mettry').onclick=()=>{audio();const t=A.ctx.currentTime+.05,s=spb();for(let k=0;k<S.sig;k++){click(t+k*s,MET.acc&&k===0?2:1);for(let j=1;j<MET.sub;j++)click(t+(k+j/MET.sub)*s,0)}};
 $('#metro').addEventListener('contextmenu',e=>{e.preventDefault();openMetro()});
 /* recording */
@@ -2329,15 +2332,71 @@ const FLATS=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'],QN=
 const flatKey=(r,mode)=>[5,10,3,8,1,6].includes(mode==='min'?(r+3)%12:r);
 function loadJS(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Could not load the note finder ('+src+')'));document.head.appendChild(s)})}
 let BPL=null,INSTL=null;
+/* which engine runs the neural networks (tfjs 4.22): a real graphics card, else WebAssembly, else plain JavaScript */
+/* Keystage backend policy for KSBP.tf (tfjs 4.22 bundle with the wasm backend).
+ *   hardware WebGL -> 'webgl';  no WebGL or a software rasteriser (SwiftShader, llvmpipe, WARP) -> 'wasm';  else 'cpu'.
+ * ksPickBackend(tf, {noGL, bench, force}) -> Promise<'webgl'|'wasm'|'cpu'>, and the backend is set and ready.
+ *   noGL:  true = never WebGL (use after a WebGL failure in mid-run)
+ *   bench: true = always decide webgl vs wasm by a timed convolution (about 0.1 s; about 1 s on a software rasteriser) instead of the renderer name
+ *          (by default the timing is used only when the renderer name cannot be read)
+ * ksGLKind() -> {kind:'hardware'|'software'|'none'|'unknown', renderer}                                              */
+function ksGLKind() {
+  try {
+    const mk = a => { const c = document.createElement('canvas'); return c.getContext('webgl2', a) || c.getContext('webgl', a); };
+    const gl = mk({});
+    if (!gl) return { kind: 'none', renderer: '' };
+    const e = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = String((e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) || '');
+    const lose = g => { const x = g && g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); };
+    let kind = 'unknown';
+    if (/swiftshader|llvmpipe|softpipe|software|basic render|warp|mesa offscreen/i.test(renderer)) kind = 'software';
+    else {
+      // Chromium refuses this attribute on software/blocklisted GPUs
+      const strict = mk({ failIfMajorPerformanceCaveat: true });
+      if (!strict) kind = 'software'; else { lose(strict); if (renderer) kind = 'hardware'; }
+    }
+    lose(gl);
+    return { kind, renderer };
+  } catch (e) { return { kind: 'none', renderer: '' }; }
+}
+async function ksBenchBackend(tf, name) { // ms for one 3x3 convolution, 24->24 channels on 192x192 (0.19 G multiply-adds), after a warm-up; Infinity if unusable
+  try {
+    if (!(await tf.setBackend(name))) return Infinity;
+    await tf.ready();
+    const x = tf.ones([1, 192, 192, 24]), w = tf.fill([3, 3, 24, 24], 0.01);
+    const run = async () => { const y = tf.conv2d(x, w, 1, 'same'); await y.data(); y.dispose(); };
+    await run(); const t = performance.now(); await run(); await run(); const ms = (performance.now() - t) / 2;
+    x.dispose(); w.dispose(); return ms;
+  } catch (e) { return Infinity; }
+}
+async function ksPickBackend(tf, opts) {
+  opts = opts || {};
+  const use = async n => { try { return (await tf.setBackend(n)) && (await tf.ready(), tf.getBackend() === n); } catch (e) { return false; } };
+  const wasmOK = async () => !!(window.KSBP && KSBP.wasmReady && await KSBP.wasmReady());
+  const gl = opts.noGL ? { kind: 'none', renderer: '' } : ksGLKind();
+  ksPickBackend.gl = gl;
+  if (gl.kind !== 'none' && (opts.bench || gl.kind === 'unknown')) {
+    if (!(await wasmOK())) { if (await use('webgl')) return 'webgl'; }
+    else {
+      const tg = await ksBenchBackend(tf, 'webgl'), tw = await ksBenchBackend(tf, 'wasm');
+      ksPickBackend.bench = { webgl: tg, wasm: tw };
+      if (tg <= tw && tg < Infinity && await use('webgl')) return 'webgl';
+    }
+  } else if (gl.kind === 'hardware') { if (await use('webgl')) return 'webgl'; }
+  if (await wasmOK() && await use('wasm')) return 'wasm';
+  // wasm refused (CSP without 'wasm-unsafe-eval', or no WebAssembly): software WebGL is still faster than plain JS for big models
+  if (gl.kind === 'software' && opts.softwareGL !== false && await use('webgl')) return 'webgl';
+  await tf.setBackend('cpu'); await tf.ready(); return 'cpu';
+}
 let BPNOGL=false;
 /* run the note finder; if the graphics card's WebGL fails part-way, start again on the processor */
 async function bpRun(x,fr,on,pg){let b=await bpLoad();const cb=(f,o)=>{fr.push(...f);on.push(...o)};
  try{await b.bp.evaluateModel(x,cb,pg);return b}catch(e){if(!b.gpu||(typeof SGCANCEL!=='undefined'&&e===SGCANCEL))throw e;console.warn('WebGL failed, using the processor',e);
   BPNOGL=true;BPL=null;fr.length=0;on.length=0;b=await bpLoad();await b.bp.evaluateModel(x,cb,pg);return b}}
 async function bpLoad(){if(BPL)return BPL;if(!window.KSBP)await loadJS('vendor/basicpitch.js');if(!window.KSBP_MODEL)await loadJS('vendor/bpmodel.js');
- const L=window.KSBP,M=window.KSBP_MODEL,tf=L.tf;if(!BPNOGL)try{await tf.setBackend('webgl');await tf.ready()}catch{}if(BPNOGL||tf.getBackend()!=='webgl'){await tf.setBackend('cpu');await tf.ready()}
+ const L=window.KSBP,M=window.KSBP_MODEL,tf=L.tf,be=await ksPickBackend(tf,{noGL:BPNOGL});
  const w=unb64(M.weights),model=tf.loadGraphModel(tf.io.fromMemory({modelTopology:M.topology,weightSpecs:M.specs,weightData:w.buffer}));
- return BPL={L,bp:new L.BasicPitch(model),gpu:tf.getBackend()==='webgl'}}
+ return BPL={L,bp:new L.BasicPitch(model),gpu:be==='webgl',be}}
 async function learnSongOpen(){if(SG.busy)return;if(KS){let r;try{r=await KS.openAudio()}catch(e){toast(errMsg(e));return}if(r)learnSong(r.data,r.name)}else $('#sfile').click()}
 $('#sfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)learnSong(await f.arrayBuffer(),f.name)};
 function songStep(p,t){$('#sgbar').style.width=Math.round(clamp(p,0,1)*100)+'%';if(t)$('#sgst').textContent=t}
@@ -2353,7 +2412,7 @@ async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBu
   const x=(await oc.startRendering()).getChannelData(0);if(SG.cancel)throw SGCANCEL;
   const an=await analyzeSong(x,(p,t)=>songStep(.05+p*.25,t),()=>SG.cancel);if(!an)throw SGCANCEL;
   songStep(.31,'Loading the note finder');const fr=[],on=[];
-  const {L}=await bpRun(x,fr,on,p=>{if(SG.cancel)throw SGCANCEL;songStep(.33+p*.62,'Writing down the notes'+(BPL&&BPL.gpu?'':' (this PC has no graphics acceleration here, so it takes longer)'))});
+  const {L}=await bpRun(x,fr,on,p=>{if(SG.cancel)throw SGCANCEL;songStep(.33+p*.62,'Writing down the notes'+(BPL&&BPL.be==='cpu'?' (this PC has no graphics acceleration here, so it takes longer)':''))});
   if(SG.cancel)throw SGCANCEL;songStep(.93,'Listening for the instruments');await anYield();
   /* which instruments play: YAMNet hears the sound, a small classifier on top names the instrument families */
   let inst=null;try{if(!INSTL)INSTL=(async()=>{for(const f of['yamnet_model','yamnet_weights','inst_head','inst'])await loadJS('vendor/inst/'+f+'.js')})().catch(e=>{INSTL=null;throw e});await INSTL;
