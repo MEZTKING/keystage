@@ -1613,8 +1613,10 @@ async function analyzeSong(x,prog=()=>{},cancel=()=>false){const sr=AN_SR,dur=x.
  /* the steady beat (one period and phase) that lines up best with the onsets over the whole song */
  let best={s:-1e9};const bpm0=60/P;
  for(let b=bpm0*.97;b<=bpm0*1.03;b+=.02){const p=60/b,nb=Math.floor(dur/p);for(let ph=0;ph<p;ph+=.006){let s=0;for(let i=0;i<nb;i++)s+=at(ph+i*p);s/=nb;if(s>best.s)best={s,p,ph}}}
- /* steady playing: the tracked beats fit one straight line, or the rigid grid catches the onsets about as well as the tracked beats do */
- const st=steadiness(beats),tempoSteady=st.steady||beats.length<8||best.s>=.9*mean(beats),maxDev=st.maxDev;
+ /* steady playing: the tracked beats fit one straight line, or the rigid grid catches the onsets about as well as the tracked beats do,
+    or most tracked beats sit on the rigid grid or halfway between (club tracks: the tracker can drift onto the off-beat in a breakdown) */
+ const st=steadiness(beats),onGrid=beats.filter(t=>{const k=2*(t-best.ph)/best.p;return Math.abs(k-Math.round(k))*best.p/2<.04}).length/(beats.length||1),
+  tempoSteady=st.steady||beats.length<8||best.s>=.9*mean(beats)||onGrid>=.8,maxDev=st.maxDev;
  if(tempoSteady){P=best.p;ph=best.ph;grid=best.s;while(ph-P>-.06)ph-=P;const n=Math.floor((dur-ph)/P)+1;beats=[];for(let i=0;i<n;i++)beats.push(Math.max(0,ph+i*P))}
  else{/* tracked at twice the beat? then every other beat is weak (often empty): track again at half the tempo */
   const med=v=>v.sort((a,b)=>a-b)[v.length>>1]||0,ivs=()=>beats.slice(1).map((b,i)=>b-beats[i]),md=k=>med(beats.filter((_,i)=>(i&1)===k).map(at)),m0=md(0),m1=md(1);
@@ -1684,13 +1686,16 @@ async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBu
   const an=await analyzeSong(x,(p,t)=>songStep(.05+p*.25,t),()=>SG.cancel);if(!an)throw SGCANCEL;
   songStep(.31,'Loading the note finder');const {L,bp,gpu}=await bpLoad();const fr=[],on=[];
   await bp.evaluateModel(x,(f,o)=>{fr.push(...f);on.push(...o)},p=>{if(SG.cancel)throw SGCANCEL;songStep(.33+p*.62,'Writing down the notes'+(gpu?'':' (this PC has no graphics acceleration here, so it takes longer)'))});
+  if(SG.cancel)throw SGCANCEL;songStep(.95,'Listening for drums');await anYield();
+  /* the drums: a small trained listener marks kick, snare, hi-hats, cymbals and toms */
+  let drums=null;try{if(typeof transcribeDrums!=='function')await loadJS('vendor/drums.js');const bt=an.beats.slice();if(bt[0]===0&&an.ph<0)bt[0]=an.ph;drums=transcribeDrums(x,AN_SR,bt)}catch(e){console.error(e)}
   if(SG.cancel)throw SGCANCEL;songStep(.96,'Building practice tracks');await anYield();
   const notes=L.noteFramesToTime(L.outputToNotesPoly(fr,on,.5,.3,11)).map(n=>({t:n.startTimeSeconds,d:n.durationSeconds,n:n.pitchMidi,v:n.amplitude}));fr.length=on.length=0;
   await anYield();if(SG.cancel)throw SGCANCEL;
   /* a free tempo: stretch the recording so its beats land on the steady grid the tracks use */
   if(an.tempoSteady===false){songStep(.97,'Lining the recording up with the beat');await anYield();const spb=60/(Math.round(6000/an.P)/100),b0=beatPos(0,an.beats);mono=warpAudio(mono,sr,an.beats,an.beats.map((_,i)=>(i-b0)*spb));await anYield();if(SG.cancel)throw SGCANCEL}
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);addBlob(id,sr,mono);idbPut(id,sr,mono);
-  SG.last={an,raw:notes,id,dur:mono.length/sr,name:$('#sgname').textContent,cut:len<full};songBuild(songArr());songUI('done')}
+  SG.last={an,raw:notes,drums,id,dur:mono.length/sr,name:$('#sgname').textContent,cut:len<full};songBuild(songArr());songUI('done')}
  catch(e){if(e===SGCANCEL||SG.cancel){$('#dsong').close();toast('Stopped')}else{if(!e.user)console.error(e);songUI('error',errMsg(e))}}finally{SG.busy=false}}
 $('#sgcancel').onclick=()=>{SG.cancel=true;$('#sgst').textContent='Stopping…'};
 $('#dsong').addEventListener('cancel',e=>{if(SG.busy){e.preventDefault();SG.cancel=true}});
@@ -1700,7 +1705,7 @@ const ARRK='keystage-arr',ARRS=['song','piano','band'],songArr=()=>{try{const v=
 const FAMS={'piano':['Concert Grand','Concert Grand'],'electric piano':['Tine Piano','Tine Piano'],'organ':['Tonewheel Organ','Tonewheel Organ'],'acoustic guitar':['Acoustic Guitar','Acoustic Guitar'],
  'electric guitar':['Clean Electric Guitar','Clean Electric Guitar'],'distorted guitar':['Overdrive Guitar','Overdrive Guitar'],'strings':['Violin','String Ensemble'],'brass':['Trumpet','Brass Section'],'sax':['Alto Sax','Tenor Sax'],
  'flute/winds':['Flute','Clarinet'],'synth lead':['Saw Lead','Supersaw'],'synth pad':['Polysynth Pad','Polysynth Pad'],'vocals':['Voice Oohs',null],'choir':['Choir Aahs','Choir Aahs']};
-const heardList=L=>{const o=L?.inst?.overall;if(!o?.length)return'';return o.filter(x=>x.score>=.25).slice(0,5).map(x=>x.family).filter((f,i,a)=>a.indexOf(f)===i).join(', ')};
+const heardList=L=>{const f=(L?.inst?.overall||[]).filter(x=>x.score>=.25).slice(0,5).map(x=>x.family);if(L?.drums?.present&&!f.includes('drums'))f.push('drums');return f.filter((x,i,a)=>a.indexOf(x)===i).join(', ')};
 const DRUMK={kick:36,snare:38,hhc:42,hho:46,crash:47,ride:42,tomH:45,tomM:43,tomL:41};
 function bandArrange(L,notes,chords,lh,B,q){const fam=(L.inst?.overall||[]).filter(x=>x.score>=.2).map(x=>x.family),has=f=>fam.includes(f),
   electro=(has('synth lead')||has('synth pad'))&&!has('acoustic guitar')&&!has('distorted guitar')&&!has('strings');
