@@ -32,6 +32,24 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   lines the recording up with it. Practise any part eight bars at a time, with the original playing along at your lesson
   tempo (pitch kept). Everything runs on your PC; nothing is uploaded. Transcription by ear is a
   starting point: it is best on clear recordings and solo piano or guitar.
+* **Guitar**: View → Guitar tab and chords (Ctrl+Shift+G) writes any track out as guitar or bass
+  tab, with the best fingering for each passage, in eight tunings and with a capo. Chord shapes
+  shows a diagram for every chord in the song (click for other ways to play it), and Add a strummed
+  guitar track plays them in pop, rock, ballad, reggae, waltz, fingerpicking or arpeggio style.
+  Copy the tab as text. A tuner listens through your microphone.
+* **Ear training**: Help → Ear training. Name intervals and chord kinds, or hear a short tune and
+  play it back, at three levels, with your best run kept.
+* **Lyrics**: the Lyrics button. Type the words, press Sync and tap Space as each line starts while
+  the song plays; the current and next line show above the keyboard, large in Stage view. Lyrics
+  are read from and written to MIDI files.
+* **Editing**: a velocity lane under the piano roll (drag across it), the chord you are holding is
+  named as you play, Turn into notes on a vocal track writes a sung, hummed or imported tune out on
+  a new instrument track, Track → Import audio puts any recording on a track, and a mixer
+  (Ctrl+M) gives every track level, three-band EQ, pan, reverb and delay.
+* **Change key**: Track → Move song up or down a semitone moves every note, chord and recording
+  (pitch shifted, length kept). Pitch bend and modulation wheels work on a MIDI keyboard.
+* **Practise smarter**: the speed trainer raises the tempo a little after each clean run, and Learn
+  shows how long you practised today and this week and your daily streak.
 * **Club music**: House, Deep House and UK Garage in Compose and in the backing band, club sounds
   (House Kit, Club Stab, Rolling Bass, Garage Organ, Deep Keys, Vox Chop, Club Pad) and a
   sidechain Pump knob on every sound that ducks it on each beat while the song plays.
