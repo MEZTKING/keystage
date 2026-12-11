@@ -41,5 +41,5 @@ fs.writeFileSync(out, html);
 // The note finder used by "Learn a song" loads on demand from vendor/ next to the page.
 const vout = path.join(path.dirname(path.resolve(out)), 'vendor');
 fs.mkdirSync(vout, { recursive: true });
-for (const f of fs.readdirSync(path.join(APP, 'vendor'))) fs.copyFileSync(path.join(APP, 'vendor', f), path.join(vout, f));
+fs.cpSync(path.join(APP, 'vendor'), vout, { recursive: true });
 console.log('wrote ' + out + ' (' + html.length + ' bytes)');

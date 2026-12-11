@@ -56,6 +56,9 @@ input[type=text],input[type=number],input.tn{user-select:text;-webkit-user-selec
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;scrollbar-width:thin}
 .chip{flex:none;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--ln);background:var(--pn2);font-size:14px;white-space:nowrap}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.chip.real::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#d9b26a;margin-right:7px;vertical-align:2px}
+.chip.on.real::before{background:#fff}
+#psearch{width:130px;height:30px;border-radius:6px;border:1px solid var(--ln);background:var(--pn2);color:inherit;padding:0 8px;font:inherit;font-size:13px}
 .groups{display:flex;flex-wrap:wrap;gap:8px}
 .grp{background:var(--pn2);border:1px solid var(--ln);border-radius:12px;padding:6px 8px 8px}
 .grp h3{margin:0 0 2px 4px;font-size:13px;font-weight:600;color:var(--mu)}
@@ -299,6 +302,7 @@ body.stage .kb{flex:1 1 auto}
     <span class="sp"></span>
     <div class="prs" id="prs">
       <select id="pcat" aria-label="Sound category"></select>
+      <input id="psearch" type="search" placeholder="Find a sound" aria-label="Find a sound" autocomplete="off" spellcheck="false">
       <select id="upre" aria-label="My presets"></select>
       <button class="sb" id="psave">Save preset</button>
       <button class="sb" id="pdel">Delete</button>

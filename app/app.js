@@ -17,7 +17,7 @@ const BASE={engine:'analog',name:'Init',vol:.8,pan:0,rev:.2,dly:0,cho:0,a:.005,d
  cut:8000,res:.7,fenv:0,fa:.005,fd:.3,fs:0,ftype:'lowpass',ktrack:.5,
  w1:'sawtooth',w2:'sawtooth',semi2:0,cent2:7,mix2:.5,sub:0,noise:0,uni:1,spread:12,vibR:5,vibD:0,
  tone:.6,hard:.5,str:1.2,width:.5,dlen:1,index:2,ratio:3.5,tine:.4,trem:0,damp:.5,body:.5,tune:0,dmul:1,
- b0:8,b1:8,b2:8,b3:0,b4:0,b5:0,b6:0,b7:0,b8:0,perc:0,click:.3,rot:0,pump:0};
+ b0:8,b1:8,b2:8,b3:0,b4:0,b5:0,b6:0,b7:0,b8:0,perc:0,click:.3,rot:0,pump:0,prog:0,real:0};
 const FACTORY=[
  {name:'Grand Piano',engine:'piano',a:.002,r:.28,tone:.6,hard:.5,width:.6,rev:.22},
  {name:'Concert Grand',engine:'grand',a:.001,r:.35,tone:.72,width:.5,rev:.22},
@@ -63,22 +63,45 @@ const FACTORY=[
  {name:'Vox Chop',engine:'analog',w1:'sawtooth',w2:'sawtooth',cent2:8,mix2:.5,uni:2,spread:10,ftype:'bandpass',cut:1100,res:4,fenv:1.2,fa:.01,fd:.15,fs:.3,a:.005,d:.2,s:.5,r:.1,vibR:5,vibD:8,rev:.35,dly:.3},
  {name:'Club Pad',engine:'analog',w1:'sawtooth',w2:'sawtooth',cent2:10,mix2:.5,uni:5,spread:22,a:.05,d:.8,s:.8,r:.5,cut:2600,res:.8,fenv:.5,fa:.1,fd:.6,fs:.6,rev:.45,cho:.3,pump:.8}
 ].map(p=>({...BASE,...p}));
-const PCATS=['All sounds','Keys','Synth','Bass','Pads & strings','Plucked & mallets','Drums'];
-const PCAT={'Grand Piano':1,'Concert Grand':1,'Mellow Grand':1,'Bright Grand':1,'Bright Piano':1,'Electric Piano':1,'Drawbar Organ':1,'Soft Piano':1,'Rhodes Soft':1,'Jazz Organ':1,'Glass Keys':1,
- 'Synth Lead':2,'Supersaw':2,'Pluck Synth':2,'Chip Lead':2,'Synth Bass':3,'Sub Bass':3,'808 Bass':3,'Acid Bass':3,
- 'Strings':4,'Warm Pad':4,'Brass':4,'Choir Pad':4,'Dark Pad':4,'Cello Section':4,'Nylon Guitar':5,'Bells':5,'Marimba':5,'Steel Guitar':5,'Harp':5,'Vibraphone':5,'Kalimba':5,
- 'Drum Kit':6,'808 Kit':6,'Tight Kit':6,'Lo-fi Kit':6,'House Kit':6,'Club Stab':2,'Vox Chop':2,'Rolling Bass':3,'Garage Organ':1,'Deep Keys':1,'Club Pad':4};
+const PCATS=['All sounds','Real instruments','Keys','Guitars','Bass','Strings & orchestra','Brass & winds','Synth','Pads & choirs','Plucked & mallets','World','Drums & percussion','Sound effects'];
+const PCAT={'Grand Piano':2,'Concert Grand':2,'Mellow Grand':2,'Bright Grand':2,'Bright Piano':2,'Electric Piano':2,'Drawbar Organ':2,'Soft Piano':2,'Rhodes Soft':2,'Jazz Organ':2,'Glass Keys':2,'Garage Organ':2,'Deep Keys':2,
+ 'Synth Lead':7,'Supersaw':7,'Pluck Synth':7,'Chip Lead':7,'Club Stab':7,'Vox Chop':7,'Synth Bass':4,'Sub Bass':4,'808 Bass':4,'Acid Bass':4,'Rolling Bass':4,
+ 'Strings':5,'Cello Section':5,'Brass':6,'Warm Pad':8,'Choir Pad':8,'Dark Pad':8,'Club Pad':8,'Nylon Guitar':3,'Steel Guitar':3,'Bells':9,'Marimba':9,'Harp':9,'Vibraphone':9,'Kalimba':9,
+ 'Drum Kit':11,'808 Kit':11,'Tight Kit':11,'Lo-fi Kit':11,'House Kit':11};
+/* real instruments: General MIDI programs played from recordings (the MuseScore General sound bank, in vendor/gm/).
+   [program, name, category, reverb]; programs 0, 1 and 3 are the concert grand's job */
+const GMI=[[2,'Electric Grand',2],[4,'Tine Piano',2],[5,'FM Piano',2],[6,'Harpsichord',2],[7,'Clavinet',2],[8,'Celesta',9],[9,'Glockenspiel',9],[10,'Music Box',9],[11,'Vibes',9],[12,'Wood Marimba',9],[13,'Xylophone',9],[14,'Tubular Bells',9],[15,'Dulcimer',9],
+ [16,'Tonewheel Organ',2],[17,'Percussive Organ',2],[18,'Rock Organ',2],[19,'Church Organ',2,.45],[20,'Reed Organ',2],[21,'Accordion',10],[22,'Harmonica',6],[23,'Bandoneon',10],
+ [24,'Classical Guitar',3],[25,'Acoustic Guitar',3],[26,'Jazz Guitar',3],[27,'Clean Electric Guitar',3],[28,'Muted Guitar',3],[29,'Overdrive Guitar',3],[30,'Distortion Guitar',3],[31,'Guitar Harmonics',3],
+ [32,'Upright Bass',4,.12],[33,'Finger Bass',4,.08],[34,'Pick Bass',4,.08],[35,'Fretless Bass',4,.1],[36,'Slap Bass',4,.08],[37,'Pop Bass',4,.08],[38,'Analog Bass',4,.05],[39,'Digital Bass',4,.05],
+ [40,'Violin',5,.3],[41,'Viola',5,.3],[42,'Cello',5,.3],[43,'Contrabass',5,.3],[44,'Tremolo Strings',5,.35],[45,'Pizzicato Strings',5,.3],[46,'Concert Harp',9,.35],[47,'Timpani',5,.35],
+ [48,'String Ensemble',5,.35],[49,'Slow Strings',5,.4],[50,'Synth Strings',8,.35],[51,'Synth Strings 2',8,.35],[52,'Choir Aahs',8,.45],[53,'Voice Oohs',8,.4],[54,'Synth Voice',8,.4],[55,'Orchestra Hit',5,.3],
+ [56,'Trumpet',6,.25],[57,'Trombone',6,.25],[58,'Tuba',6,.25],[59,'Muted Trumpet',6,.25],[60,'French Horn',6,.35],[61,'Brass Section',6,.25],[62,'Synth Brass',7],[63,'Synth Brass 2',7],
+ [64,'Soprano Sax',6],[65,'Alto Sax',6],[66,'Tenor Sax',6],[67,'Baritone Sax',6],[68,'Oboe',6,.3],[69,'English Horn',6,.3],[70,'Bassoon',6,.3],[71,'Clarinet',6,.3],
+ [72,'Piccolo',6,.3],[73,'Flute',6,.3],[74,'Recorder',6,.25],[75,'Pan Flute',10,.35],[76,'Blown Bottle',10,.35],[77,'Shakuhachi',10,.35],[78,'Whistle',6,.25],[79,'Ocarina',10,.3],
+ [80,'Square Lead',7],[81,'Saw Lead',7],[82,'Calliope Lead',7],[83,'Chiff Lead',7],[84,'Charang',7],[85,'Voice Lead',7],[86,'Fifths Lead',7],[87,'Bass & Lead',7],
+ [88,'New Age Pad',8,.45],[89,'Analog Warm Pad',8,.45],[90,'Polysynth Pad',8,.4],[91,'Space Voice Pad',8,.5],[92,'Bowed Pad',8,.45],[93,'Metallic Pad',8,.45],[94,'Halo Pad',8,.5],[95,'Sweep Pad',8,.5],
+ [96,'Rain',12,.4],[97,'Soundtrack',12,.45],[98,'Crystal',12,.45],[99,'Atmosphere',12,.45],[100,'Brightness',12,.4],[101,'Goblins',12,.45],[102,'Echoes',12,.45],[103,'Sci-fi',12,.45],
+ [104,'Sitar',10],[105,'Banjo',10],[106,'Shamisen',10],[107,'Koto',10],[108,'Thumb Piano',10],[109,'Bagpipe',10],[110,'Fiddle',10],[111,'Shanai',10],
+ [112,'Tinkle Bell',9],[113,'Agogo',11],[114,'Steel Drums',10],[115,'Woodblock',11],[116,'Taiko Drum',11,.3],[117,'Melodic Tom',11],[118,'Synth Drum',11],[119,'Reverse Cymbal',11],
+ [120,'Guitar Fret Noise',12],[121,'Breath Noise',12],[122,'Seashore',12],[123,'Bird Tweet',12],[124,'Telephone Ring',12],[125,'Helicopter',12],[126,'Applause',12],[127,'Gunshot',12]];
+GMI.forEach(([prog,name,c,rev])=>{FACTORY.push({...BASE,engine:'gm',name,prog,a:.001,r:.3,tone:.85,width:.5,rev:rev??.2,cho:0});PCAT[name]=c});
+FACTORY.push(...[{name:'Studio Kit',real:1,tone:.75,rev:.12,vol:.9},{name:'Big Room Kit',real:1,tune:-1,dmul:1.2,tone:.65,rev:.32,vol:.9},{name:'Tight Studio Kit',real:1,tune:1,dmul:.7,tone:.85,rev:.08,vol:.9}].map(p=>({...BASE,engine:'drums',dmul:1,tune:0,...p})));
+['Studio Kit','Big Room Kit','Tight Studio Kit'].forEach(n=>PCAT[n]=11);
+const isReal=p=>p.engine==='gm'||p.engine==='grand'||(p.engine==='drums'&&p.real);
+let psq='';
+const inCat=(p,c)=>(!c||(c===1?isReal(p):PCAT[p.name]===c))&&(!psq||p.name.toLowerCase().includes(psq));
 let pcat=0;
-const ENGL={grand:'G',piano:'P',epiano:'E',organ:'O',analog:'A',pluck:'K',fm:'F',drums:'D'};
+const ENGL={gm:'S',grand:'G',piano:'P',epiano:'E',organ:'O',analog:'A',pluck:'K',fm:'F',drums:'D'};
 const WAVES=['sawtooth','square','triangle','sine'];
 const DRUMN=['Kick','Rim','Snare','Clap','Snare 2','Low tom','Closed hat','Mid tom','Pedal hat','High tom','Open hat','Crash'];
 const SND=[
- ['Character',[['tone','Brightness',0,1,.6,{u:'%',e:'PEKFDG'}],['hard','Hammer',0,1,.5,{u:'%',e:'P'}],['str','Detune',0,6,1.2,{u:'ct',e:'P'}],['width','Stereo',0,1,.5,{u:'%',e:'PKG'}],['dlen','Length',.2,3,1,{u:'×',e:'PK'}],['index','FM depth',0,10,2,{e:'EF'}],['ratio','Mod ratio',.5,12,3.5,{st:.01,e:'F'}],['tine','Tine',0,1,.4,{u:'%',e:'E'}],['trem','Tremolo',0,1,0,{u:'%',e:'E'}],['damp','Damping',0,1,.5,{u:'%',e:'K'}],['body','Body',0,1,.5,{u:'%',e:'K'}],['tune','Tune',-12,12,0,{u:'st',st:1,e:'D'}],['dmul','Decay',.25,3,1,{u:'×',e:'D'}]]],
+ ['Character',[['tone','Brightness',0,1,.6,{u:'%',e:'PEKFDGS'}],['hard','Hammer',0,1,.5,{u:'%',e:'P'}],['str','Detune',0,6,1.2,{u:'ct',e:'P'}],['width','Stereo',0,1,.5,{u:'%',e:'PKGS'}],['dlen','Length',.2,3,1,{u:'×',e:'PK'}],['index','FM depth',0,10,2,{e:'EF'}],['ratio','Mod ratio',.5,12,3.5,{st:.01,e:'F'}],['tine','Tine',0,1,.4,{u:'%',e:'E'}],['trem','Tremolo',0,1,0,{u:'%',e:'E'}],['damp','Damping',0,1,.5,{u:'%',e:'K'}],['body','Body',0,1,.5,{u:'%',e:'K'}],['tune','Tune',-12,12,0,{u:'st',st:1,e:'D'}],['dmul','Decay',.25,3,1,{u:'×',e:'D'}]]],
  ['Drawbars',['16′','5⅓′','8′','4′','2⅔′','2′','1⅗′','1⅓′','1′'].map((l,i)=>['b'+i,l,0,8,i<3?8:0,{st:1,e:'O'}])],
  ['Organ',[['perc','Percussion',0,1,0,{u:'%',e:'O'}],['click','Key click',0,1,.3,{u:'%',e:'O'}],['rot','Rotary',0,1,0,{u:'%',e:'O'}]]],
  ['Oscillators',[['w1','Osc 1',WAVES,null,'sawtooth',{e:'A'}],['w2','Osc 2',WAVES,null,'sawtooth',{e:'A'}],['mix2','Osc 2 mix',0,1,.5,{u:'%',e:'A'}],['semi2','Osc 2 tune',-24,24,0,{u:'st',st:1,e:'A'}],['cent2','Osc 2 fine',-50,50,7,{u:'ct',st:1,e:'A'}],['uni','Unison',1,7,1,{st:1,e:'A'}],['spread','Spread',0,50,12,{u:'ct',e:'A'}],['sub','Sub',0,1,0,{u:'%',e:'A'}],['noise','Noise',0,1,0,{u:'%',e:'A'}]]],
  ['Filter',[['ftype','Type',['lowpass','highpass','bandpass','notch'],null,'lowpass',{e:'A'}],['cut','Cutoff',20,20000,8000,{u:'Hz',log:1,e:'A'}],['res','Resonance',.1,20,.7,{log:1,e:'A'}],['fenv','Env amount',-4,6,0,{u:'oct',st:.1,e:'A'}],['fa','Attack',.001,5,.005,{u:'s',log:1,e:'A'}],['fd','Decay',.01,10,.3,{u:'s',log:1,e:'A'}],['fs','Sustain',0,1,0,{u:'%',e:'A'}],['ktrack','Key track',0,1,.5,{u:'%',e:'A'}]]],
- ['Amp envelope',[['a','Attack',.001,5,.005,{u:'s',log:1,e:'PEOAKFG'}],['d','Decay',.01,10,.4,{u:'s',log:1,e:'EOAF'}],['s','Sustain',0,1,.7,{u:'%',e:'EOAF'}],['r','Release',.005,8,.3,{u:'s',log:1,e:'PEOAKFG'}]]],
+ ['Amp envelope',[['a','Attack',.001,5,.005,{u:'s',log:1,e:'PEOAKFGS'}],['d','Decay',.01,10,.4,{u:'s',log:1,e:'EOAF'}],['s','Sustain',0,1,.7,{u:'%',e:'EOAF'}],['r','Release',.005,8,.3,{u:'s',log:1,e:'PEOAKFGS'}]]],
  ['Vibrato',[['vibR','Rate',.1,12,5,{u:'Hz',log:1,e:'A'}],['vibD','Depth',0,50,0,{u:'ct',e:'A'}]]],
  ['Output',[['vol','Level',0,1.5,.8,{u:'%'}],['pan','Pan',-1,1,0,{u:'pan'}],['rev','Reverb',0,1,.2,{u:'%'}],['dly','Delay',0,1,0,{u:'%'}],['cho','Chorus',0,1,0,{u:'%'}],['pump','Pump',0,1,0,{u:'%'}]]]
 ];
@@ -175,6 +198,9 @@ ENG.grand=(ctx,out,n,vel,t,p)=>{if(GR.st!==2){grandLoad();return ENG.piano(ctx,o
  const v=new Voice(ctx,out,t,p,n,vel),L=GR.lay[vel<.4?0:vel<.75?1:2],r=GR.near[n],s=ctx.createBufferSource();s.buffer=L.get(r);s.playbackRate.value=2**((n-r)/12);
  const lp=v.filt('lowpass',clamp(700*2**(p.tone*5)*(.55+.45*vel),300,20000),.5,v.amp);s.connect(lp);s.start(t);v.srcs.push(s);
  const pk=.74*p.vol*(.45+.55*vel);v.env(v.amp.gain,0,pk,p.a,.05,pk,p.r);v.natural(t+s.buffer.duration/s.playbackRate.value);return v};
+/* recorded instruments (General MIDI programs); until their recordings are loaded a synth sound of the same family stands in */
+const GMSUB=pg=>pg<8?'Electric Piano':pg<16?(pg===12||pg===13?'Marimba':'Vibraphone'):pg<24?'Drawbar Organ':pg<32?(pg===24?'Nylon Guitar':'Steel Guitar'):pg<40?'Synth Bass':pg<46?'Cello Section':pg===46?'Harp':pg<52?'Strings':pg<56?'Choir Pad':pg<64?'Brass':pg<80?'Synth Lead':pg<88?'Synth Lead':pg<104?'Warm Pad':pg<112?'Steel Guitar':pg<120?'Marimba':'Warm Pad';
+ENG.gm=(ctx,out,n,vel,t,p)=>{const f=FACTORY.find(x=>x.name===GMSUB(p.prog))||FACTORY[0];return ENG[f.engine](ctx,out,n,vel,t,{...f,vol:p.vol,a:Math.max(f.a,p.a),tone:f.tone*(.5+.6*p.tone)})};
 ENG.epiano=(ctx,out,n,vel,t,p)=>{const v=new Voice(ctx,out,t,p,n,vel),f=mtof(n);
  const trem=v.gain(1-p.trem*.35,v.amp);if(p.trem>0)v.lfo(4.8).connect(v.gain(p.trem*.35,trem.gain));
  const car=v.osc('sine',f,trem),m=v.lfo(f),mg=v.gain(0,car.frequency);m.connect(mg);
@@ -536,7 +562,7 @@ const MAXTR=64,MAXN=200000,MAXB=100000;
 const isObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 const nf=(v,d,a,b)=>{if(typeof v!=='number'&&typeof v!=='string')return d;v=Number(v);return isFinite(v)?clamp(v,a,b):d};
 function sanitize(src,schema,def){const o={...def};if(!isObj(src))return o;schema.forEach(([,items])=>items.forEach(([k,,min,max])=>{if(!Object.hasOwn(src,k))return;const v=src[k];if(Array.isArray(min)){if(min.includes(v))o[k]=v}else{const x=nf(v,null,min,max);if(x!==null)o[k]=x}}));return o}
-function cleanPatch(p){const o=sanitize(p,SND,BASE);o.engine=isObj(p)&&typeof p.engine==='string'&&Object.hasOwn(ENG,p.engine)?p.engine:'analog';o.name=String(isObj(p)&&p.name!=null?p.name:'Init').slice(0,60)||'Init';return o}
+function cleanPatch(p){const o=sanitize(p,SND,BASE);o.engine=isObj(p)&&typeof p.engine==='string'&&Object.hasOwn(ENG,p.engine)?p.engine:'analog';o.name=String(isObj(p)&&p.name!=null?p.name:'Init').slice(0,60)||'Init';if(isObj(p)){o.prog=Math.round(nf(p.prog,0,0,127));o.real=p.real?1:0}return o}
 function cleanNotes(list,budget){const out=[];if(!Array.isArray(list))return out;for(const n of list){if(out.length>=budget)break;if(!isObj(n))continue;const t=nf(n.t,NaN,0,MAXB),p=nf(n.n,NaN,0,127);if(!isFinite(t)||!isFinite(p))continue;out.push({t,n:Math.round(p),v:nf(n.v,.8,.01,1),d:nf(n.d,.25,1/64,MAXB)})}return out}
 function load(o){try{if(!isObj(o)||!Array.isArray(o.tracks))return false;let left=MAXN;
  const tracks=o.tracks.filter(isObj).slice(0,MAXTR).map(t=>{const notes=cleanNotes(t.notes,left);left-=notes.length;
@@ -590,7 +616,7 @@ function renderRack(){const tr=cur();if(!tr)return;$('#rtitle').textContent=S.ta
  document.querySelectorAll('.tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.tab===S.tab);b.setAttribute('aria-selected',b.dataset.tab===S.tab)});
  if(S.tab==='sound'&&S.vsel>=0&&S.vox[S.vsel])return voxRack();
  $('#chips').hidden=$('#prs').hidden=S.tab!=='sound';
- if(S.tab==='sound'){$('#chips').innerHTML=FACTORY.map((p,i)=>pcat&&PCAT[p.name]!==pcat?'':`<button class="chip${p.name===tr.patch.name?' on':''}" data-i="${i}">${esc(p.name)}</button>`).join('');$('#pcat').value=pcat;
+ if(S.tab==='sound'){$('#chips').innerHTML=FACTORY.map((p,i)=>!inCat(p,pcat)?'':`<button class="chip${p.name===tr.patch.name?' on':''}${isReal(p)?' real':''}" data-i="${i}"${isReal(p)?' title="Recorded instrument"':''}>${esc(p.name)}</button>`).join('');$('#pcat').value=pcat;
   const up=userPresets();$('#upre').innerHTML='<option value="">My presets ('+up.length+')</option>'+up.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('');
   panel($('#groups'),SND,tr.patch,ENGL[tr.patch.engine],onPatch)}
  else if(S.tab==='fx')panel($('#groups'),FXS,S.fx,null,()=>{A.mix&&A.mix.update(S.fx);mvolUI();save()});
@@ -816,6 +842,8 @@ $('#rackt').onclick=()=>{const c=document.body.classList.toggle('rackc');$('#rac
 try{if(localStorage.getItem('keystage-rackc')){document.body.classList.add('rackc');$('#rackt').textContent='Show rack';$('#rackt').setAttribute('aria-expanded','false')}}catch{}
 $('#pcat').innerHTML=PCATS.map((c,i)=>`<option value="${i}">${c}</option>`).join('');
 $('#pcat').onchange=e=>{pcat=+e.target.value;e.target.blur();renderRack()};
+$('#psearch').oninput=e=>{psq=e.target.value.trim().toLowerCase();renderRack()};
+$('#psearch').onkeydown=e=>{if(e.key==='Escape'){e.target.value='';psq='';renderRack();e.target.blur()}else if(e.key==='Enter'){const c=$('#chips .chip');if(c)c.click();e.target.blur()}};
 $('#mvol').addEventListener('input',e=>{undoSoon('mvol');S.fx.mvol=+e.target.value;A.mix&&A.mix.update(S.fx);mvolUI();if(S.tab==='fx')renderRack();save()});
 $('#mvol').addEventListener('change',e=>e.target.blur());
 $('#mvol').addEventListener('dblclick',()=>{pushUndo();S.fx.mvol=FXDEF.mvol;A.mix&&A.mix.update(S.fx);mvolUI();if(S.tab==='fx')renderRack();save()});
@@ -861,7 +889,7 @@ function midiEnc(){const ppq=480,vlq=n=>{n=Math.max(0,Math.round(n));const b=[n&
  const tracks=[chunk([{k:0,p:0,b:[0xFF,0x03,...vlq(nm.length),...nm]},{k:0,p:0,b:[0xFF,0x51,3,(us>>16)&255,(us>>8)&255,us&255]},{k:0,p:0,b:[0xFF,0x58,4,S.sig,den,24,8]}])];
  const PROG={grand:0,piano:0,epiano:4,organ:16,pluck:24,fm:14,drums:0},MEL=[0,1,2,3,4,5,6,7,8,10,11,12,13,14,15];let ch=0;
  S.tracks.forEach(t=>{const dr=t.patch.engine==='drums',c=dr?9:MEL[ch++%MEL.length];const nm=txt(t.name),pn=t.patch.name;
-  const prog=t.patch.engine==='analog'?(/bass/i.test(pn)?38:/string/i.test(pn)?48:/pad/i.test(pn)?89:/brass/i.test(pn)?61:81):(/marimba/i.test(pn)?12:PROG[t.patch.engine]);
+  const prog=t.patch.engine==='gm'?t.patch.prog:t.patch.engine==='analog'?(/bass/i.test(pn)?38:/string/i.test(pn)?48:/pad/i.test(pn)?89:/brass/i.test(pn)?61:81):(/marimba/i.test(pn)?12:PROG[t.patch.engine]);
   const ev=[{k:0,p:0,b:[0xFF,0x03,...vlq(nm.length),...nm]},{k:0,p:0,b:[0xC0|c,prog]},{k:0,p:0,b:[0xB0|c,7,Math.round(clamp(t.vol/1.25,0,1)*127)]}];
   t.notes.forEach(n=>{const k=Math.round(n.t*ppq),e=k+Math.max(1,Math.round(n.d*ppq)),v=clamp(Math.round(n.v*127),1,127),p=dr?SLOT2GM[((n.n%12)+12)%12]:n.n;ev.push({k,p:2,b:[0x90|c,p,v]},{k:e,p:1,b:[0x80|c,p,0]})});tracks.push(chunk(ev))});
  return new Uint8Array([0x4D,0x54,0x68,0x64,0,0,0,6,0,1,(tracks.length>>8)&255,tracks.length&255,(ppq>>8)&255,ppq&255,...tracks.flat()])}
@@ -878,7 +906,7 @@ function midiParse(u8){const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLeng
    if(ty===0x90&&d2>0)(open[key]||=[]).push({tick,v:d2});else if(ty===0x80||(ty===0x90&&d2===0)){const o=open[key]?.shift();if(o&&total<MAXN){const t=o.tick/div,d=Math.max(1/32,(tick-o.tick)/div);if(isFinite(t)&&isFinite(d)&&t<=MAXB&&d1<128){(chans[c]||=[]).push({t,n:d1,v:clamp((o.v||1)/127,.01,1),d});total++}}}}
   p=end;for(const c in chans)if(out.length<MAXTR)out.push({name:name.replace(/[\x00-\x1f]/g,'').trim().slice(0,40)||'Track '+(out.length+1),ch:+c,prog:prog[c]??0,notes:chans[c]})}
  return{bpm,tracks:out}}
-const progPatch=(ch,pg)=>{const f=n=>FACTORY.find(p=>p.name===n);if(ch===9)return f('Drum Kit');if(pg<4)return f('Grand Piano');if(pg<8)return f('Electric Piano');if(pg<12)return f('Bells');if(pg<16)return f('Marimba');if(pg<24)return f('Drawbar Organ');if(pg<32)return f('Nylon Guitar');if(pg<40)return f('Synth Bass');if(pg<56)return f('Strings');if(pg<64)return f('Brass');if(pg<88)return f('Synth Lead');if(pg<96)return f('Warm Pad');return f('Grand Piano')};
+const progPatch=(ch,pg)=>{const f=n=>FACTORY.find(p=>p.name===n);if(ch===9)return f('Studio Kit');if(pg<2||pg===3)return f('Concert Grand');return FACTORY.find(p=>p.engine==='gm'&&p.prog===pg)||f('Concert Grand')};
 
 /* ---------- export: rendering ---------- */
 /* the compressor and limiter look ahead, which delays the output: measure it with an impulse and trim it from the render */
@@ -1020,13 +1048,18 @@ const GSTY={
  'Cinematic':{bpm:80,ch:'Strings',bs:'Cello Section',dr:null,ml:'Harp',pd:'Choir Pad',cr:'whole',bp:'whole',dp:'rock',den:.35},
  'House':{bpm:126,ch:'Club Stab',bs:'Rolling Bass',dr:'House Kit',ml:'Vox Chop',pd:'Club Pad',cr:'stab',bp:'roll',dp:'house',den:.45,sw16:.12,mode:'min',pr:1,nofill:1},
  'Deep House':{bpm:122,ch:'Deep Keys',bs:'Rolling Bass',dr:'House Kit',ml:'Glass Keys',pd:'Club Pad',cr:'pump',bp:'off',dp:'house',den:.35,sev:1,sw16:.18,mode:'min',pr:1,nofill:1},
+ 'Rock band':{bpm:118,ch:'Overdrive Guitar',bs:'Pick Bass',dr:'Studio Kit',ml:'Clean Electric Guitar',pd:'Rock Organ',cr:'eighth',bp:'eighth',dp:'rock',den:.5},
+ 'Acoustic':{bpm:96,ch:'Acoustic Guitar',bs:'Finger Bass',dr:'Tight Studio Kit',ml:'Flute',pd:'String Ensemble',cr:'strum',bp:'pop',dp:'pop',den:.45},
+ 'Jazz':{bpm:132,ch:'Concert Grand',bs:'Upright Bass',dr:'Big Room Kit',ml:'Tenor Sax',pd:null,cr:'half',bp:'walk',dp:'jazz',den:.5,sev:1,sw:1/3,nofill:1},
+ 'Funk':{bpm:104,ch:'Clavinet',bs:'Slap Bass',dr:'Tight Studio Kit',ml:'Brass Section',pd:null,cr:'stab',bp:'pop',dp:'pop',den:.55,sev:1,sw16:.1},
+ 'Orchestral':{bpm:84,ch:'String Ensemble',bs:'Contrabass',dr:null,ml:'French Horn',pd:'Choir Aahs',cr:'whole',bp:'whole',dp:'rock',den:.35},
  'UK Garage':{bpm:132,ch:'Garage Organ',bs:'Sub Bass',dr:'House Kit',ml:'Vox Chop',pd:null,cr:'stab',bp:'garage',dp:'garage',den:.5,sev:1,sw16:.35,mode:'min',pr:1,nofill:1}};
 /* club progressions, minor: VI–i–VII–iv is the classic one */
 const CLUBPR={min:[[6,1,7,4],[1,6,3,7],[1,7,6,7],[4,6,1,7],[6,7,1,1]],maj:[[1,5,6,4],[6,4,1,5],[4,5,6,6],[2,4,1,5]]};
 const GPROG={maj:[[1,5,6,4],[6,4,1,5],[1,6,4,5],[1,4,6,5],[4,1,5,6],[2,5,1,6]],min:[[1,6,3,7],[1,4,7,3],[1,6,4,5],[1,7,6,7],[6,7,1,1],[1,4,5,1]]};
 const GCR={stab:[[0,.25,.9],[.75,.25,.75],[1.5,.25,.85],[2.5,.25,.85],[3.25,.25,.75]],pop:[[0,1.5,1],[1.5,1,.8],[2.5,1.5,.85]],strum:[[0,4,.75]],pump:[[.5,.35,.9],[1.5,.35,.85],[2.5,.35,.9],[3.5,.35,.85]],half:[[0,2,.8],[2,2,.7]],whole:[[0,4,.7]],eighth:[0,.5,1,1.5,2,2.5,3,3.5].map(t=>[t,.45,t%1?.7:.85])};
-const GBP={roll:[[0,.2,0],[.5,.4,0],[1,.2,0],[1.5,.4,12],[2,.2,0],[2.5,.4,0],[3,.2,0],[3.5,.4,7]],garage:[[0,.7,0],[1.5,.4,0],[2.5,.75,0],[3.25,.25,12]],pop:[[0,.75,0],[1,.5,0],[1.5,.5,0],[2.5,.75,0],[3.5,.5,12]],lofi:[[0,1.5,0],[2,1,7],[3,.9,0]],off:[[.5,.4,0],[1.5,.4,0],[2.5,.4,0],[3.5,.4,0]],'808':[[0,1.4,0],[1.75,.5,0],[2.5,1.4,0]],whole:[[0,3.9,0]],eighth:[0,.5,1,1.5,2,2.5,3,3.5].map(t=>[t,.45,0])};
-const GDP={house:{36:'x...x...x...x...',39:'....x.......x...',42:'.x.x.x.x.x.x.x.x',46:'..x...x...x...x.'},garage:{36:'x.........x.....',38:'....x.......x...',42:'x.xxx.x.x.xxx.x.',37:'.......x.......x'},pop:{36:'x.......x.x.....',38:'....x.......x...',42:'x.x.x.x.x.x.x.x.'},lofi:{36:'x.......x..x....',37:'....x.......x...',42:'x.xxx.x.x.xxx.x.'},
+const GBP={walk:[[0,.95,0],[1,.95,7],[2,.95,12],[3,.95,7]],roll:[[0,.2,0],[.5,.4,0],[1,.2,0],[1.5,.4,12],[2,.2,0],[2.5,.4,0],[3,.2,0],[3.5,.4,7]],garage:[[0,.7,0],[1.5,.4,0],[2.5,.75,0],[3.25,.25,12]],pop:[[0,.75,0],[1,.5,0],[1.5,.5,0],[2.5,.75,0],[3.5,.5,12]],lofi:[[0,1.5,0],[2,1,7],[3,.9,0]],off:[[.5,.4,0],[1.5,.4,0],[2.5,.4,0],[3.5,.4,0]],'808':[[0,1.4,0],[1.75,.5,0],[2.5,1.4,0]],whole:[[0,3.9,0]],eighth:[0,.5,1,1.5,2,2.5,3,3.5].map(t=>[t,.45,0])};
+const GDP={jazz:{36:'x.......x.......',42:'x...x.x.x...x.x.',44:'....x.......x...'},house:{36:'x...x...x...x...',39:'....x.......x...',42:'.x.x.x.x.x.x.x.x',46:'..x...x...x...x.'},garage:{36:'x.........x.....',38:'....x.......x...',42:'x.xxx.x.x.xxx.x.',37:'.......x.......x'},pop:{36:'x.......x.x.....',38:'....x.......x...',42:'x.x.x.x.x.x.x.x.'},lofi:{36:'x.......x..x....',37:'....x.......x...',42:'x.xxx.x.x.xxx.x.'},
  four:{36:'x...x...x...x...',39:'....x.......x...',42:'.x.x.x.x.x.x.x.x',46:'..x...x...x...x.'},boom:{36:'x......x..x.....',38:'....x.......x...',42:'x.x.x.x.x.x.x.x.'},rock:{36:'x.......x.x.....',38:'....x.......x...',42:'x.x.x.x.x.x.x.x.'}};
 const SCM={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10]};
 const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -1128,7 +1161,7 @@ function slotsUI(){const el=$('#slots');if(!el)return;const nm=cur()?.patch.name
 function slotKey(i,store){const tr=cur();if(!tr||!LV.slots[i])return;
  if(store){LV.slots[i]=cleanPatch(structuredClone(tr.patch));saveLive();slotsUI();toast(`${tr.patch.name} is now on F${i+2}`);return}
  if(tr.patch.name!==LV.slots[i].name||JSON.stringify(tr.patch)!==JSON.stringify(LV.slots[i]))loadPatch(LV.slots[i])}
-function stepSound(d){const tr=cur();if(!tr)return;const list=FACTORY.filter(p=>!pcat||PCAT[p.name]===pcat),i=list.findIndex(p=>p.name===tr.patch.name);
+function stepSound(d){const tr=cur();if(!tr)return;const list=FACTORY.filter(p=>inCat(p,pcat)),i=list.findIndex(p=>p.name===tr.patch.name);
  const p=list[((i<0?(d>0?-1:0):i)+d+list.length)%list.length];loadPatch(p);toast(p.name+(pcat?' · '+PCATS[pcat]:''))}
 $('#slots').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;b.blur();slotKey(+b.dataset.s,e.shiftKey)});
 $('#slots').addEventListener('contextmenu',e=>{const b=e.target.closest('[data-s]');if(!b)return;e.preventDefault();slotKey(+b.dataset.s,true)});
@@ -2117,7 +2150,7 @@ const XIDS=['xrange','xfmt','xsr','xbits','xkbps','xtail','xnorm','sdry','smulti
 try{const x=JSON.parse(localStorage.getItem('keystage-export')||'{}');XIDS.forEach(id=>{const el=$('#'+id);if(!(id in x))return;if(el.type==='checkbox')el.checked=!!x[id];else el.value=x[id]})}catch{}
 XIDS.forEach(id=>$('#'+id).addEventListener('change',()=>{const x={};XIDS.forEach(i=>{const el=$('#'+i);x[i]=el.type==='checkbox'?el.checked:el.value});try{localStorage.setItem('keystage-export',JSON.stringify(x))}catch{}}));
 /* ---------- desktop: menu commands ---------- */
-const typingNow=()=>{const a=document.activeElement;return a&&(a.tagName==='INPUT'&&a.type==='text'||a.classList?.contains('tn'))};
+const typingNow=()=>{const a=document.activeElement;return a&&(a.tagName==='INPUT'&&(a.type==='text'||a.type==='search')||a.classList?.contains('tn'))};
 const openX=()=>{if(!$('#dx').open)$('#expb').click()};
 const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>saveProject(true),importmidi:importMidi,
  export:openX,exportmix:()=>{openX();$('#xmix').click()},exportstems:()=>{openX();$('#xstems').click()},exportmidi:()=>{openX();$('#xmidi').click()},exportsample:()=>{openX();$('#snote').focus()},
