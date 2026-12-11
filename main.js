@@ -272,6 +272,7 @@ function buildMenu() {
       item('Lyrics…', 'lyrics'),
       item('Split the recording into vocals, drums, bass and other…', 'stems'),
       item('Beat maker…', 'beat', 'CmdOrCtrl+Shift+B'),
+      item('Sing along', 'sing', 'CmdOrCtrl+Shift+V'),
       { type: 'separator' },
       item('Move song up a semitone', 'keyup'),
       item('Move song down a semitone', 'keydown'),

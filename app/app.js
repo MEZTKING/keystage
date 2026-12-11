@@ -513,7 +513,7 @@ async function micOpen(){const ctx=audio();if(MIC.stream&&MIC.stream.active&&MIC
  /* each block is stamped with the context time its first sample arrived: the block before the one that will play at playbackTime */
  sp.onaudioprocess=e=>{if(!VREC.on)return;const d=e.inputBuffer.getChannelData(0);if(VREC.n>ctx.sampleRate*1200)return;VREC.n+=d.length;VREC.chunks.push({t:e.playbackTime-2*d.length/ctx.sampleRate,d:new Float32Array(d)})};
  MIC.monG=ctx.createGain();MIC.src.connect(MIC.monG);micRoute();lt?.addEventListener('ended',()=>{if(MIC.stream!==st)return;toast('The microphone was disconnected');if(VREC.on&&T.on)stop();micClose()});voxUI();return true}
-function micClose(){if(MIC.stream)MIC.stream.getTracks().forEach(t=>t.stop());if(MIC.sp)MIC.sp.onaudioprocess=null;[MIC.src,MIC.sp,MIC.z,MIC.monG,MIC.an].forEach(n=>{try{n?.disconnect()}catch{}});
+function micClose(){if(SING.on)return;if(MIC.stream)MIC.stream.getTracks().forEach(t=>t.stop());if(MIC.sp)MIC.sp.onaudioprocess=null;[MIC.src,MIC.sp,MIC.z,MIC.monG,MIC.an].forEach(n=>{try{n?.disconnect()}catch{}});
  Object.assign(MIC,{stream:null,ctx:null,src:null,an:null,sp:null,z:null,monG:null});voxUI()}
 function micRoute(){if(!MIC.monG)return;try{MIC.monG.disconnect()}catch{}const v=S.vox[S.vsel];if(MIC.mon&&v&&A.mix)MIC.monG.connect(voxIn(A.mix,v))}
 AUD.voff=clamp(Math.round(+AUD.voff||0),-60,200);if(typeof AUD.mic!=='string')AUD.mic='';
@@ -764,10 +764,10 @@ function songEnd(){let e=0;S.tracks.forEach(t=>t.notes.forEach(n=>e=Math.max(e,n
 function play(count){const ctx=audio();if(T.on)return;let st=S.head;
  if(S.loop.on&&(st<S.loop.a-1e-9||st>=S.loop.b)){S.loop.on=false;toast('Loop turned off, because you started outside it')}
  clearTimeout(T.autoT);T.on=true;T.recStart=st;T.pos=count?st-S.sig:st;T.time=ctx.currentTime+.08;T.anchors=[];anchor(T.time,T.pos);T.songEnd=songEnd();T.sched=[];T.wraps=[];T.vfresh=true;
- moClockStart(T.time,T.pos);T.timer=setInterval(tick,25);tick();ui()}
+ moClockStart(T.time,T.pos);T.timer=setInterval(tick,25);tick();singStart();ui()}
 function stop(natural){if(!T.on){S.head=S.loop.on?S.loop.a:0;drawRoll();updPos(S.head);return}if(VREC.on)voxFinish();const ctx=A.ctx,now=ctx.currentTime;clearInterval(T.timer);clearTimeout(T.autoT);
  const rn=recNow();applyWraps(rn);const b=beatAt(rn);T.recOpen.forEach(o=>finishRec(o,b));T.recOpen.clear();T.wraps=[];A.sus.forEach(o=>{o.rec=null});
- moClockStop();if(natural!==true)T.sched.forEach(v=>{if(v.end>now)v.kill(now)});T.sched=[];T.on=false;S.tracks.forEach(t=>t.notes.forEach(n=>{if(n._skip)delete n._skip}));
+ moClockStop();singStop();if(natural!==true)T.sched.forEach(v=>{if(v.end>now)v.kill(now)});T.sched=[];T.on=false;S.tracks.forEach(t=>t.notes.forEach(n=>{if(n._skip)delete n._skip}));
  if(T.rec){T.rec=false;T.vox=false;pushed=false;}S.head=T.recStart;ui();drawRoll();renderTracks();updPos(S.head);save()}
 function tick(){const ctx=A.ctx,hz=ctx.currentTime+.15;applyWraps(recNow());
  if(S.loop.on&&T.pos>=S.loop.b-1e-9){T.wraps.push({time:T.time,a:S.loop.a,b:T.pos});T.pos=S.loop.a;anchor(T.time,T.pos);T.vfresh=true}
@@ -933,7 +933,7 @@ window.addEventListener('keydown',e=>{const t=e.target,mod=e.ctrlKey||e.metaKey;
  if(t&&t.type==='range'&&/^(Arrow|Home|End|Page)/.test(e.key))return;
  if(mod&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();if(R.sel.size)tsel((e.key==='ArrowUp'?1:-1)*(e.shiftKey?12:1));return}
  if(mod){const k=/^[a-z,]$/i.test(e.key)?e.key.toLowerCase():(GLOBAL[e.code]||({KeyZ:'z',KeyY:'y',KeyA:'a',KeyD:'d',KeyC:'c',KeyX:'x',KeyV:'v',KeyG:'g',KeyL:'l'})[e.code]||'');
-  if(k==='g'&&e.shiftKey){e.preventDefault();openGuitar('tab');return}if(k==='r'&&e.shiftKey){e.preventDefault();capture();return}if(k==='b'&&e.shiftKey){e.preventDefault();openBeat();return}
+  if(k==='g'&&e.shiftKey){e.preventDefault();openGuitar('tab');return}if(k==='r'&&e.shiftKey){e.preventDefault();capture();return}if(k==='b'&&e.shiftKey){e.preventDefault();openBeat();return}if(k==='v'&&e.shiftKey){e.preventDefault();singToggle();return}
   if(k==='m'&&e.shiftKey){e.preventDefault();openSheet();return}if(k==='m'){e.preventDefault();openMixer();return}if(k==='c'||k==='x'||k==='v'||k==='g'||k==='l'){e.preventDefault();({c:copySel,x:cutSel,v:pasteSel,g:openCompose,l:toggleStage})[k]();return}if(k==='n'){e.preventDefault();newProject();return}if(k==='o'){e.preventDefault();e.shiftKey?learnSongOpen():openProject();return}if(k==='i'){e.preventDefault();importMidi();return}if(k==='e'){e.preventDefault();$('#expb').click();return}if(k===','){e.preventDefault();openAudio();return}if(k==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(k==='y'){e.preventDefault();redo()}else if(k==='s'){e.preventDefault();saveProject(e.shiftKey)}else if(k==='a'){e.preventDefault();R.sel=new Set(cur().notes);drawRoll()}else if(k==='d'){e.preventDefault();dupSel()}return}
  if(e.repeat&&(LOW.includes(c)||UP.includes(c)||c==='Space'))return e.preventDefault();
  if(/^F[2-9]$/.test(c)){e.preventDefault();if(!e.repeat)slotKey(+c.slice(1)-2,e.shiftKey);return}
@@ -1057,6 +1057,7 @@ function drawRoll(){const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.c
  g.fillStyle='#0f1014';g.fillRect(0,RH,KW,H);for(let n=R.top;n>=lowN;n--){const y=yOf(n);g.fillStyle=isBlack(n)?'#26272d':'#e9e4d8';g.fillRect(0,y,isBlack(n)?KW*.62:KW-2,R.rowH-1);if(n%12===0&&R.rowH>=10){g.fillStyle='#4a463e';g.fillText(nn(n),4,y+R.rowH/2)}}
  if(tr.patch.engine==='drums'&&R.rowH>=12){g.fillStyle='rgba(238,237,232,.55)';for(let n=R.top;n>=lowN;n--)if(n>=36&&n<=47)g.fillText(DRUMN[n%12],KW+4+0,yOf(n)+R.rowH/2)}
  if(laneOn())drawLane(tr,W,H);
+ singDraw(W);
  const ph=T.on&&A.ctx?beatAt(A.ctx.currentTime):S.head;if(ph>=0){const x=xOf(ph);if(x>=KW){g.fillStyle='#ff5a36';g.fillRect(Math.round(x),0,2,H)}}}
 /* the velocity lane: a stem per note, as tall as it plays loud */
 function drawLane(tr,W,H){const y0=H-VLH;g.fillStyle='#0f1014';g.fillRect(0,y0,W,VLH);g.fillStyle='#2b2f38';g.fillRect(0,y0,W,1);g.fillStyle='#a3a6b0';g.font='11px Archivo,sans-serif';g.fillText('Velocity',6,y0+12);g.font='13px Archivo,sans-serif';
@@ -1920,6 +1921,34 @@ $('#earlv').onchange=e=>{EAR.lv=+e.target.value;EAR.ok=EAR.n=EAR.st=0;earAsk()};
 $('#dear').addEventListener('close',()=>{EAR.T.forEach(clearTimeout);EAR.T=[];lightEar()});
 function openEar(){if(T.on)stop();if(LS.on)lessonExit();document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('#dear').show();earAsk()}
 $('#learb').onclick=openEar;
+/* ---------- sing along: your voice's pitch drawn over the piano roll, scored against the tune ---------- */
+const SING={on:false,pts:[],an:null,src:null,buf:null,timer:0,hit:0,tot:0,best:0,last:null,tgt:null};
+function singTarget(){const pick=n=>S.tracks.find(t=>t.name===n&&t.notes.length);return pick('Melody')||pick('Lead')||pick('Right hand')||(cur()&&!cur().pseudo&&cur().patch.engine!=='drums'&&cur().notes.length?cur():null)||S.tracks.find(t=>t.patch.engine!=='drums'&&t.notes.length)||null}
+function singNoteAt(tr,b){let best=null;for(const n of tr.notes)if(n.t<=b&&n.t+n.d>b&&(!best||n.n>best.n))best=n;return best}
+async function singToggle(on=!SING.on){if(on===SING.on)return;if(!on){SING.on=false;clearInterval(SING.timer);try{SING.src&&SING.an&&SING.src.disconnect(SING.an)}catch{}SING.src=SING.an=null;
+  if(!VREC.on&&!(S.vsel>=0)&&!GT.stop)micClose();singUI();drawRoll();return}
+ if(typeof gtPitch==='undefined')try{await loadJS('vendor/guitar.js')}catch(e){return toast(errMsg(e))}if(!await micOpen())return toast('Keystage needs the microphone to hear you sing');SING.on=true;SING.pts=[];SING.hit=SING.tot=0;SING.tgt=singTarget();
+ if(!SING.tgt)toast('Sing along: there is no tune to follow, so your pitch is shown without a score');else toast('Sing along with “'+SING.tgt.name+'”: press Play and sing. Your pitch is drawn over the notes.');
+ if(SING.tgt&&S.tracks.indexOf(SING.tgt)>=0&&cur()!==SING.tgt){S.sel=S.tracks.indexOf(SING.tgt);S.vsel=-1;renderAll();drawRoll()}SING.timer=setInterval(singTick,30);singUI()}
+function singTick(){if(!SING.on)return;if(!MIC.src){micOpen();return}
+ if(SING.src!==MIC.src){try{SING.src&&SING.an&&SING.src.disconnect(SING.an)}catch{}SING.an=A.ctx.createAnalyser();SING.an.fftSize=2048;SING.buf=new Float32Array(2048);MIC.src.connect(SING.an);SING.src=MIC.src}
+ SING.an.getFloatTimeDomainData(SING.buf);const p=gtPitch(SING.buf,A.ctx.sampleRate,{fmin:70,fmax:1100,minRms:.008,threshold:.15});
+ const m=p.hz&&p.clarity>.6?69+12*Math.log2(p.hz/440):null;SING.last=m;
+ if(T.on&&m!=null){const b=beatAt(recNow()-.03);if(b>=0){let ok=null;const tg=SING.tgt&&singNoteAt(SING.tgt,b);
+   if(tg){const d=((m-tg.n)%12+18)%12-6;ok=Math.abs(d)<=.5;SING.tot++;if(ok)SING.hit++}
+   if(SING.pts.length>20000)SING.pts.splice(0,5000);SING.pts.push({b,m,ok})}}
+ singUI()}
+function singUI(){const b=$('#singb');b.setAttribute('aria-pressed',SING.on);b.classList.toggle('on',SING.on);const el=$('#singsc');el.hidden=!SING.on;if(!SING.on)return;
+ const nm=SING.last!=null?NAMES[((Math.round(SING.last)%12)+12)%12]+(Math.floor(Math.round(SING.last)/12)-1):'–',pc=SING.tot>8?Math.round(100*SING.hit/SING.tot)+'% in tune':'';el.textContent=nm+(pc?' · '+pc:'')}
+function singDraw(W){if(!SING.on&&!SING.pts.length)return;const pts=SING.pts;if(!pts.length)return;g.save();g.beginPath();g.rect(KW,RH,W-KW,cv.clientHeight-RH);g.clip();g.lineWidth=3;g.lineCap='round';let prev=null;
+ for(const p of pts){const x=xOf(p.b),y=yOf(p.m)+R.rowH/2;if(x<KW-20||x>W+20){prev=null;continue}
+  if(prev&&p.b-prev.b<.2&&p.b>prev.b&&Math.abs(p.m-prev.m)<3){g.strokeStyle=p.ok==null?'rgba(255,255,255,.85)':p.ok?'#57d38c':'#f2a93b';g.beginPath();g.moveTo(prev.x,prev.y);g.lineTo(x,y);g.stroke()}prev={b:p.b,m:p.m,x,y}}
+ g.restore()}
+function singStart(){if(!SING.on)return;SING.pts=SING.pts.filter(p=>p.b<S.head-1e-6||p.b>T.songEnd);SING.hit=SING.tot=0;SING.tgt=singTarget()}
+function singStop(){if(!SING.on||SING.tot<20)return;const pc=Math.round(100*SING.hit/SING.tot);const best=pc>SING.best;if(best)SING.best=pc;
+ toast(`You sang in tune ${pc}% of the time${best&&SING.best>0?' · your best so far':''}. Green is in tune, orange is off.`)}
+$('#singb').onclick=e=>{e.currentTarget.blur();singToggle()};
+
 /* ---------- chord and scale finder: any chord or scale, shown on the keys and played ---------- */
 const FDCN={'':'major',m:'minor',dim:'diminished',aug:'augmented',sus2:'suspended 2nd',sus4:'suspended 4th','7':'dominant 7th',maj7:'major 7th',m7:'minor 7th','m7♭5':'half-diminished',dim7:'diminished 7th',mMaj7:'minor-major 7th','6':'major 6th',m6:'minor 6th','7sus4':'7th suspended 4th',add9:'added 9th',madd9:'minor added 9th','9':'dominant 9th',maj9:'major 9th',m9:'minor 9th','6/9':'six-nine','11':'dominant 11th','13':'dominant 13th','7♯9':'7th sharp 9th','7♭9':'7th flat 9th','5':'power chord'};
 const FDSC={...Object.fromEntries(Object.entries(SCALES).filter(([k,v])=>v)),'Melodic minor':[0,2,3,5,7,9,11],'Lydian':[0,2,4,6,7,9,11],'Phrygian':[0,1,3,5,7,8,10],'Locrian':[0,1,3,5,6,8,10],'Whole tone':[0,2,4,6,8,10],'Chromatic':[0,1,2,3,4,5,6,7,8,9,10,11]};
@@ -2941,7 +2970,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
  play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),loop:()=>$('#loop').click(),panic,
- audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),insertbar:insertBar,dupbars:dupBars,delbars:delBars,capture:()=>capture(),beat:()=>openBeat(),midiout:()=>openMO(S.sel),finder:()=>openFind(),stems:()=>stemsCmd(),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
+ audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),insertbar:insertBar,dupbars:dupBars,delbars:delBars,capture:()=>capture(),beat:()=>openBeat(),midiout:()=>openMO(S.sel),finder:()=>openFind(),sing:()=>singToggle(),stems:()=>stemsCmd(),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});

@@ -53,6 +53,8 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   can be separated into Vocals, Drums, Bass and Other instruments, using Deezer's Spleeter model on
   your PC. Mute the vocals to sing yourself, or the bass or drums to play that part over the band.
   A whole song takes a few minutes, less with a graphics card.
+* **Sing along** (Ctrl+Shift+V): sing while the song plays and your pitch is drawn over the tune, green when
+  in tune and orange when off, with a score at the end (an octave up or down counts). Uses the microphone.
 * **Beat maker** (Ctrl+Shift+B): a drum step grid with twelve grooves to start from (rock, funk, hip hop, bossa nova and more), swing, accents, automatic fills every 4 or 8 bars and a crash at each new section. It writes the beat into your drum track for the bars you choose.
   track, on the beat if the song was playing.
 * **Arranging**: right-click the ruler above the piano roll (or use the Edit menu) to insert an
