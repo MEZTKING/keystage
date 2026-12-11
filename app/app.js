@@ -697,11 +697,24 @@ function tick(){const ctx=A.ctx,hz=ctx.currentTime+.15;applyWraps(recNow());
   if(!S.loop.on&&!T.rec&&T.pos>T.songEnd+.25){T.songEnd=songEnd();if(T.pos>T.songEnd+.25){T.autoT=setTimeout(()=>stop(true),Math.max(0,(T.time-ctx.currentTime)*1000));clearInterval(T.timer);break}}}
  const now=ctx.currentTime;T.sched=T.sched.filter(v=>v.end>now)}
 function schedule(a,b){const s=spb();
- for(let k=Math.ceil(a-1e-9);k<b;k++){if(S.metro||(T.rec&&k<T.recStart))click(T.time+(k-a)*s,((k%S.sig)+S.sig)%S.sig===0)}
+ for(let k=Math.ceil(a-1e-9);k<b;k++){if(S.metro||(T.rec&&k<T.recStart)){const bt=((k%S.sig)+S.sig)%S.sig;click(T.time+(k-a)*s,MET.acc&&bt===0?2:1);if(S.metro&&MET.sub>1&&!(T.rec&&k<T.recStart))for(let j=1;j<MET.sub;j++)click(T.time+(k+j/MET.sub-a)*s,0)}}
  if(A.mix.pumps())for(let k=Math.ceil(a-1e-9);k<b;k++)A.mix.duck(T.time+(k-a)*s,s);
  voxSched(a,b,s);
  S.tracks.forEach(tr=>{if(!audible(tr))return;for(const n of tr.notes)if(n.t>=a&&n.t<b){if(n._skip){delete n._skip;continue}const w=T.time+(n.t-a)*s,v=startVoice(tr,n.n,n.v,w);v.stop(w+n.d*s);T.sched.push(v)}})}
-function click(t,acc){const ctx=A.ctx,o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=acc?1760:1180;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(acc?.22:.13,t+.001);g.gain.setTargetAtTime(0,t+.001,.012);o.connect(g);g.connect(A.mix.out);o.start(t);o.stop(t+.08)}
+/* lv: 2 the first beat of a bar, 1 a beat, 0 a subdivision */
+const METK='keystage-metro',MET={snd:'beep',vol:1,acc:true,sub:1};try{const v=JSON.parse(localStorage.getItem(METK)||'{}');if(isObj(v)){if(['beep','wood','tick','cow'].includes(v.snd))MET.snd=v.snd;MET.vol=nf(v.vol,1,0,2);MET.acc=v.acc!==false;if([1,2,3,4].includes(v.sub))MET.sub=v.sub}}catch{}
+function click(t,lv){const ctx=A.ctx,g=ctx.createGain(),pk=[.07,.13,.22][lv]*MET.vol,f=[1,1,1.5][lv];if(pk<=0)return;g.connect(A.mix.out);g.gain.setValueAtTime(0,t);
+ if(MET.snd==='beep'||MET.snd==='cow'){const o=ctx.createOscillator();o.type=MET.snd==='cow'?'square':'square';o.frequency.value=MET.snd==='cow'?[560,560,800][lv]:[1180*.9,1180,1760][lv];
+  let src=o;if(MET.snd==='cow'){const o2=ctx.createOscillator();o2.type='square';o2.frequency.value=o.frequency.value*1.48;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=o.frequency.value*1.6;bp.Q.value=2;o.connect(bp);o2.connect(bp);bp.connect(g);o2.start(t);o2.stop(t+.25)}else o.connect(g);
+  g.gain.linearRampToValueAtTime(pk*(MET.snd==='cow'?1.6:1),t+.001);g.gain.setTargetAtTime(0,t+.001,MET.snd==='cow'?.05:.012);o.start(t);o.stop(t+.25);return}
+ if(MET.snd==='wood'){const o=ctx.createOscillator();o.type='sine';o.frequency.setValueAtTime(1500*f*(lv?1:.8),t);o.frequency.exponentialRampToValueAtTime(900*f,t+.03);o.connect(g);g.gain.linearRampToValueAtTime(pk*2.2,t+.0008);g.gain.setTargetAtTime(0,t+.001,.018);o.start(t);o.stop(t+.15);return}
+ const n=ctx.createBufferSource(),len=Math.ceil(ctx.sampleRate*.04),bf=ctx.createBuffer(1,len,ctx.sampleRate),d=bf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(len*.12));n.buffer=bf;
+ const hp=ctx.createBiquadFilter();hp.type='bandpass';hp.frequency.value=lv===2?5200:3600;hp.Q.value=1.2;n.connect(hp);hp.connect(g);g.gain.linearRampToValueAtTime(pk*3,t+.0005);g.gain.setTargetAtTime(0,t+.001,.02);n.start(t)}
+function openMetro(){$('#metsnd').value=MET.snd;$('#metvol').value=MET.vol;$('#metacc').checked=MET.acc;$('#metsub').value=MET.sub;document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('#dmet').showModal()}
+function metSave(){MET.snd=$('#metsnd').value;MET.vol=+$('#metvol').value;MET.acc=$('#metacc').checked;MET.sub=+$('#metsub').value;try{localStorage.setItem(METK,JSON.stringify(MET))}catch{}}
+['metsnd','metvol','metacc','metsub'].forEach(id=>$('#'+id).addEventListener(id==='metvol'?'input':'change',metSave));
+$('#mettry').onclick=()=>{audio();const t=A.ctx.currentTime+.05,s=spb();for(let k=0;k<S.sig;k++){click(t+k*s,MET.acc&&k===0?2:1);for(let j=1;j<MET.sub;j++)click(t+(k+j/MET.sub)*s,0)}};
+$('#metro').addEventListener('contextmenu',e=>{e.preventDefault();openMetro()});
 /* recording */
 let pushed=false;
 function recBegin(tr,n,vel){if(!T.on||!T.rec||T.vox)return null;const rn=recNow();applyWraps(rn);const b=beatAt(rn);if(b<T.recStart-.25)return null;const o={tr,t:Math.max(b,T.recStart),n,v:vel};T.recOpen.add(o);return o}
@@ -1538,7 +1551,7 @@ function timeStart(){const ctx=audio();lessonClean();const spb=60/LS.bpm,sig=LS.
  LS.run={t0,res:LS.steps.map(()=>0),got:LS.steps.map(()=>new Set()),err:[],stray:0,nextClick:-sig};
  if(LS.orig&&LS.withOrig!==false){const s=LS.les.src,from=Math.max(0,s.a-sig);origPlay(from,s.b+1,t0-(s.a-from)*spb)}accStart(t0);LS.ft0=t0;LS.i=0;LS.fin=false;$('#lres').hidden=true;$('#lgo').textContent='Restart';$('#lfb').textContent='Count-in…';lessonMark();lessonStatus();
  LS.tick=setInterval(()=>{const r=LS.run;if(!r)return;const now=ctx.currentTime;
-  while(r.nextClick<=end&&r.t0+r.nextClick*spb<now+.12){click(r.t0+r.nextClick*spb,((r.nextClick%sig)+sig)%sig===0);r.nextClick++}
+  while(r.nextClick<=end&&r.t0+r.nextClick*spb<now+.12){click(r.t0+r.nextClick*spb,((r.nextClick%sig)+sig)%sig===0?2:1);r.nextClick++}
   const heard=recNow();let i=LS.steps.findIndex((s,j)=>!r.res[j]&&r.t0+s.t*spb+.38*spb>heard);
   LS.steps.forEach((s,j)=>{if(!r.res[j]&&r.t0+s.t*spb+.38*spb<=heard){r.res[j]=2;lessonMark()}});
   if(i<0)i=LS.steps.length;if(i!==LS.i){LS.i=i;lessonHint();lessonMark();lessonStatus()}
@@ -2559,7 +2572,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
  play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),loop:()=>$('#loop').click(),panic,
- audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
+ audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});

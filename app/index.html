@@ -238,6 +238,7 @@ dialog.eard{width:560px;max-width:calc(100vw - 40px);position:fixed;inset:120px 
 .lyrbar{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px 8px;text-align:center}.lyrbar b{font-size:22px;letter-spacing:.01em;color:#fff}.lyrbar small{font-size:14px;opacity:.55;min-height:1.2em}body.stage .lyrbar b{font-size:34px}body.stage .lyrbar small{font-size:20px}#lyrt{width:100%;box-sizing:border-box;background:var(--pn2);color:var(--ink);border:1px solid var(--ln);border-radius:10px;padding:10px;font:15px/1.6 Archivo,sans-serif;resize:vertical}.lyrrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .gtview{background:#22252d;border-radius:10px;padding:10px;max-height:min(62vh,700px);overflow:auto;min-height:160px}.gtview svg{display:block;max-width:100%}.gtchs{display:flex;flex-wrap:wrap;gap:10px}.gtch{background:none;border:1px solid var(--ln);border-radius:10px;padding:6px 6px 2px;color:var(--ink);cursor:pointer;text-align:center}.gtch:hover{border-color:var(--ice)}.gtch small{display:block;font-size:11px;opacity:.6;margin-bottom:4px}#dgt .dh{gap:10px}#dgt.v-tab .gtonly-chords,#dgt.v-tuner .gtonly-chords,#dgt.v-chords .gtonly-tab,#dgt.v-tuner .gtonly-tab,#dgt.v-tuner .gtnot-tuner{display:none}.gttun{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0}.gttun .big{font-size:64px;font-weight:800;line-height:1}.gttun .big.ok{color:#5fd07a}.gttun .cents{font-variant-numeric:tabular-nums;opacity:.8}.gtmeter{position:relative;width:min(520px,90%);height:34px;border-radius:17px;background:linear-gradient(90deg,#4a2a2a,#2a3a2c 40%,#2f6a3a 50%,#2a3a2c 60%,#4a2a2a)}.gtmeter i{position:absolute;top:3px;bottom:3px;width:4px;margin-left:-2px;background:#fff;border-radius:2px;left:50%;transition:left .08s}.gtmeter::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.5}.gtstr{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.gtstr .sb.on{border-color:#5fd07a;color:#5fd07a}
 .knob.ml .kl::after{content:" \2022";color:var(--ice)}.knob.mlw{outline:2px dashed var(--ice);outline-offset:2px;border-radius:10px}
+dialog#dmet{width:420px}.metg{display:flex;flex-direction:column;gap:12px}.metg .chk{display:flex;gap:8px;align-items:center}.metg input[type=range]{width:100%;accent-color:var(--acc)}
 .lprog .lpt{white-space:nowrap;font-size:13px}
 #sgwork .lprog{margin:6px 0 10px}#sgbar{width:0;transition:width .2s}
 .sgsum{font-size:16px;font-weight:600;margin:0 0 10px}
@@ -282,7 +283,7 @@ body.stage .kb{flex:1 1 auto}
   <div class="num"><label for="bpm">BPM</label> <input id="bpm" type="number" min="30" max="300" step="any" value="96"><button class="tap" id="tap" title="Tap tempo: click in time with the beat">Tap</button></div>
   <label class="num">Time <select id="sig"><option value="4">4/4</option><option value="3">3/4</option><option value="5">5/4</option><option value="6">6/4</option><option value="7">7/4</option></select></label>
   <div class="grp-t">
-    <button class="tb" id="metro" title="Metronome" aria-label="Metronome"><svg viewBox="0 0 24 24"><path d="M9 3h6l4 18H5zm1.6 2L7.5 19h9l-1.2-5.4-3.6 3.2-1.3-1.5 4.4-3.9L13.4 5z"/></svg></button>
+    <button class="tb" id="metro" title="Metronome (right-click for its sound, volume and subdivisions)" aria-label="Metronome"><svg viewBox="0 0 24 24"><path d="M9 3h6l4 18H5zm1.6 2L7.5 19h9l-1.2-5.4-3.6 3.2-1.3-1.5 4.4-3.9L13.4 5z"/></svg></button>
     <button class="tb" id="cin" title="Count-in one bar before recording">Count-in</button>
     <button class="tb" id="loop" title="Loop the marked region (Shift-drag the ruler to set)" aria-label="Loop"><svg viewBox="0 0 24 24"><path d="M7 7h10V4l4 4-4 4V9H7a3 3 0 0 0-3 3H2a5 5 0 0 1 5-5zm10 10H7v3l-4-4 4-4v3h10a3 3 0 0 0 3-3h2a5 5 0 0 1-5 5z"/></svg><span id="loopr" class="loopr"></span></button>
   </div>
@@ -444,6 +445,16 @@ body.stage .kb{flex:1 1 auto}
     <p class="note">One line of the song per line. To show each line at the right moment, press <b>Sync</b>: the song plays from the start, and you press <kbd>Space</kbd> (or the Next line button) as each line begins. You can also type the bar yourself, like <code>[9] Here comes the chorus</code> or <code>[9:3]</code> for bar 9, beat 3.</p>
     <textarea id="lyrt" rows="14" spellcheck="true" aria-label="Lyrics, one line per line"></textarea>
     <div class="lyrrow"><button class="tb pri" id="lyrsync">Sync</button><button class="tb" id="lyrnext" disabled>Next line (Space)</button><span class="note" id="lyrst"></span><span class="sp"></span><button class="tb" id="lyrclr">Remove timing</button><button class="tb pri" id="lyrok">Done</button></div>
+  </div>
+</dialog>
+<dialog id="dmet" aria-labelledby="meth">
+  <div class="dh"><h2 id="meth">Metronome</h2><button class="sb" data-close>Done</button></div>
+  <div class="db metg">
+    <label class="f">Sound <select id="metsnd"><option value="beep">Beep</option><option value="wood">Woodblock</option><option value="tick">Tick</option><option value="cow">Cowbell</option></select></label>
+    <label class="f">Volume <input type="range" id="metvol" min="0" max="2" step="0.05"></label>
+    <label class="f">Clicks <select id="metsub"><option value="1">On each beat</option><option value="2">Eighth notes</option><option value="3">Triplets</option><option value="4">Sixteenth notes</option></select></label>
+    <label class="chk"><input type="checkbox" id="metacc"> Louder first beat of each bar</label>
+    <button class="tb" id="mettry">Hear one bar</button>
   </div>
 </dialog>
 <dialog id="dear" class="eard" aria-labelledby="earh">

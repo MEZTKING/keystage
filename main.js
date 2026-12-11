@@ -280,6 +280,7 @@ function buildMenu() {
       item('Back to start', 'home', 'Home'),
       { type: 'separator' },
       item('Metronome', 'metro'),
+      item('Metronome settings…', 'metrosettings'),
       item('Count-in', 'countin'),
       item('Loop', 'loop'),
       { type: 'separator' },
