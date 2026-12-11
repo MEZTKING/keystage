@@ -545,8 +545,8 @@ async function voxToNotes(v){if(SG.busy||!v.clips.length)return;if(S.tracks.leng
  try{const s=spb(),t0=Math.min(...v.clips.map(c=>c.t)),t1=Math.max(...v.clips.map(c=>c.t+c.l/s)),dur=(t1-t0)*s;if(dur>15*60)throw Error('That track is too long (more than 15 minutes)');
   toast('Listening to '+v.name+'…');const oc=new OfflineAudioContext(1,Math.ceil(dur*AN_SR)+1,AN_SR);
   for(const c of v.clips){const bl=BLOBS.get(c.b);if(!bl)continue;const b=oc.createBuffer(1,bl.d.length,bl.sr);b.copyToChannel(bl.d,0);const src=oc.createBufferSource();src.buffer=b;src.connect(oc.destination);src.start((c.t-t0)*s,c.o,c.l)}
-  const x=(await oc.startRendering()).getChannelData(0);const {L,bp}=await bpLoad();const fr=[],on=[];let last=0;
-  await bp.evaluateModel(x,(f,o)=>{fr.push(...f);on.push(...o)},p=>{if(p-last>.2){last=p;toast('Writing down the notes… '+Math.round(p*100)+'%')}});
+  const x=(await oc.startRendering()).getChannelData(0);const fr=[],on=[];let last=0;
+  const {L}=await bpRun(x,fr,on,p=>{if(p-last>.2){last=p;toast('Writing down the notes… '+Math.round(p*100)+'%')}});
   const raw=L.noteFramesToTime(L.outputToNotesPoly(fr,on,.5,.3,11)).map(n=>({t:n.startTimeSeconds,d:n.durationSeconds,n:n.pitchMidi,v:n.amplitude}));
   /* a voice is one line: keep the strongest note at each moment */
   const mono=[];for(const n of raw.sort((a,b)=>a.t-b.t||b.v-a.v)){const l=mono[mono.length-1];if(l&&n.t<l.t+l.d-.03){if(n.v>l.v*1.3){l.d=Math.max(.05,n.t-l.t);mono.push(n)}continue}mono.push(n)}
@@ -1926,6 +1926,9 @@ $('#lfindb').onclick=()=>{$('#dl').close();openFind()};
 
 /* ---------- song analysis: tempo, beat grid, key, chords and melody from a recording ---------- */
 /* x: mono Float32Array at 22050 Hz. Returns times in seconds. Runs in slices so the page stays responsive. */
+/* Returns {dur,bpm,P,ph,beats,tempoSteady,maxDev,down,key,tune (cents),grid,
+   chords:[{t0,t1,r,q,bass?}]  r = root pitch class (-1: no chord), q = a key of AN_QIV, bass = pitch class of the bass when it is not the root (slash chord),
+   sections:[{t0,t1,label,name,bars}]  label 'A','B',... (the same letter = the same music), name 'Intro','Verse 1','Chorus 2','Bridge',...} */
 const AN_SR=22050;
 function fftMake(N){const lg=Math.log2(N),rev=new Uint32Array(N),cs=new Float64Array(N/2),sn=new Float64Array(N/2);
  for(let i=0;i<N;i++){let r=0;for(let b=0;b<lg;b++)r|=((i>>b)&1)<<(lg-1-b);rev[i]=r}for(let i=0;i<N/2;i++){cs[i]=Math.cos(-2*Math.PI*i/N);sn[i]=Math.sin(-2*Math.PI*i/N)}
@@ -2005,13 +2008,123 @@ function warpAudio(x,sr,src,dst){const n=x.length,K=src.length;if(K<2||K!==dst.l
      let fs=-1e30;for(let c=lim(bc*D-D);c<=lim(bc*D+D);c++){let p=0,e=1e-9;for(let i=0;i<H;i+=2){p+=xp[nat+i]*xp[c+i];e+=xp[c+i]*xp[c+i]}const q=p/Math.sqrt(e);if(q>fs){fs=q;s=c}}}}}
   const o=(m-1)*H;for(let i=o<0?-o:0;i<W&&o+i<outLen;i++)out[o+i]+=xp[s+i]*win[i];prev=s}
  return out.subarray(0,outLen)}
-async function analyzeSong(x,prog=()=>{},cancel=()=>false){const sr=AN_SR,dur=x.length/sr;
+/* ---------- chords ---------- */
+/* chord qualities: intervals from the root (AN_QIV, what the app voices) and the suffix shown after the root name (AN_QN) */
+const AN_QIV={maj:[0,4,7],min:[0,3,7],'7':[0,4,7,10],maj7:[0,4,7,11],m7:[0,3,7,10],sus2:[0,2,7],sus4:[0,5,7],dim:[0,3,6],aug:[0,4,8],'6':[0,4,7,9],m6:[0,3,7,9],'9':[0,4,7,10,14],add9:[0,4,7,14],m7b5:[0,3,6,10],dim7:[0,3,6,9],'7sus4':[0,5,7,10]};
+const AN_QN={maj:'',min:'m','7':'7',maj7:'maj7',m7:'m7',sus2:'sus2',sus4:'sus4',dim:'dim',aug:'aug','6':'6',m6:'m6','9':'9',add9:'add9',m7b5:'m7♭5',dim7:'dim7','7sus4':'7sus4'};
+/* tuned on rendered songs (tools/tune.js).
+   h3,h5,h7: how much of a lower peak is taken off a peak that sits where its 3rd/5th/7th overtone would be (w7: half-width in semitones for the 7th);
+   tw0,tw1: a peak this far (semitones) from the note's pitch counts fully / not at all; b3: h3 for the bass chroma;
+   wb,wbi: bass on the root / on another chord note; dia: chord made of the key's notes; pen: what a quality must beat a plain triad by;
+   mv: price of a chord change on a downbeat / half bar / other beat; vote,vm: share of beats (and margin) a rare quality must win in its span;
+   slw: weight of a bar's first beat for the bass; sl1,sl2: how much stronger than the root the bass must be for a slash chord (chord note / other note) */
+const AN_P={h3:.5,h5:.3,h7:.5,w7:.2,tw0:.15,tw1:.35,b3:1,wb:.33,wbi:.075,dia:.04,
+ pen:{maj:0,min:0,'7':.06,maj7:.03,m7:.06,sus2:.11,sus4:.16,dim:.1,aug:.1,'6':.14,m6:.1,'9':.12,add9:.11,m7b5:.1,dim7:.1,'7sus4':.18},
+ mv:[.1,.35,.55],vote:.6,vm:.02,slw:3,sl1:2,sl2:3.75};
+const AN_NB=16;
+const anT=(()=>{const cen=v=>{const m=v.reduce((a,z)=>a+z,0)/12;let s=0;v=v.map(z=>{z-=m;s+=z*z;return z});s=Math.sqrt(s)||1;return v.map(z=>z/s)},T=[];
+ for(let r=0;r<12;r++)for(const q in AN_QIV){const t=new Array(12).fill(0);AN_QIV[q].forEach((iv,j)=>t[(r+iv)%12]=j===0?1:j===2?.85:j>=3?.75:.9);T.push({r,q,t:cen(t),pcs:AN_QIV[q].map(iv=>(r+iv)%12),minor:AN_QIV[q][1]===3})}return{T,cen}})();
+/* F: per-beat features {nB,bc (treble chroma),bb (bass chroma),be (energy),low (low-band onset)}. Returns {key,down,chords:[{b0,b1,r,q,bass?}]} in beats. */
+function anChords(F,p=AN_P){const{nB,bc,bb,be,low}=F,{T,cen}=anT,NT=T.length,NQ=NT/12;
+ /* key (first guess, from the pitch-class profile) */
+ const tot=new Float64Array(12);bc.forEach(c=>c.forEach((z,k)=>tot[k]+=z));let key={s:-2};for(let r=0;r<12;r++)for(const[mode,pf]of[['maj',KMAJ],['min',KMIN]]){const s=corr([...tot],pf.map((_,k)=>pf[((k-r)%12+12)%12]));if(s>key.s)key={root:r,mode,s}}
+ /* every chord (12 roots x 16 qualities) scored per beat: template match on the treble chroma, plus the bass on the root (or, weaker, on another
+    chord note: inversions), plus a bonus for chords made of the key's notes, minus the quality's penalty (rare qualities need clear evidence) */
+ const scl=new Set((key.mode==='maj'?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10]).map(d=>(d+key.root)%12)),dia=T.map(t=>t.pcs.slice(0,3).every(k=>scl.has(k))?p.dia:0),pen=T.map(t=>p.pen[t.q]);
+ const eMax=Math.max(...be,1e-9),em=bc.map((c,i)=>{const v=cen([...c]),bmx=Math.max(...bb[i])||1,bn=bb[i],quiet=be[i]<eMax*.004,e=new Array(NT+1);
+  for(let s=0;s<NT;s++){const t=T[s];if(quiet){e[s]=-1;continue}let d=0;for(let k=0;k<12;k++)d+=t.t[k]*v[k];let bi=0;for(let j=1;j<t.pcs.length;j++)bi=Math.max(bi,bn[t.pcs[j]]);e[s]=d+(p.wb*bn[t.r]+p.wbi*bi)/bmx+dia[s]-pen[s]}
+  e[NT]=quiet?.9:.1;return e});
+ /* downbeat: the phase (of four) where changes of the chord's root and low-end hits are most common */
+ const raw=em.map(e=>{const s=e.indexOf(Math.max(...e));return s<NT?T[s].r:-1});let dph=0,dbs=-1;for(let k=0;k<4;k++){let s=0,n=0;for(let i=1;i<nB;i++)if((i%4)===k){s+=(raw[i]!==raw[i-1]?1:0)+.002*low[i];n++}s/=n||1;if(s>dbs){dbs=s;dph=k}}
+ /* smoothing (Viterbi): a chord stays, or the best other chord takes over at a price that is lowest on bar lines */
+ const S0=NT+1,back=[];let cur=em[0]||[];for(let i=1;i<nB;i++){const pn=((i-dph)%4+4)%4===0?p.mv[0]:((i-dph)%2+2)%2===0?p.mv[1]:p.mv[2],bi=cur.indexOf(Math.max(...cur)),bv=cur[bi],nx=new Array(S0),bk=new Int16Array(S0);
+  for(let s=0;s<S0;s++){const stay=cur[s],move=bv-pn;if(stay>=move){nx[s]=stay+em[i][s];bk[s]=s}else{nx[s]=move+em[i][s];bk[s]=bi}}back.push(bk);cur=nx}
+ const path=new Array(nB);path[nB-1]=cur.indexOf(Math.max(...cur));for(let i=nB-1;i>0;i--)path[i-1]=back[i-1][path[i]];
+ /* rare qualities must hold for most beats of their span (a passing melody note makes a 6 or sus for a beat, the band's chord lasts); else the plain triad */
+ for(let a=0;a<nB;){let b=a+1;while(b<nB&&path[b]===path[a])b++;const s=path[a];if(s<NT&&T[s].q!=='maj'&&T[s].q!=='min'){const s0=s-s%NQ,s1=s0+1;let n=0,d0=0,d1=0;for(let i=a;i<b;i++){if(em[i][s]>Math.max(em[i][s0]+pen[s0],em[i][s1]+pen[s1])-pen[s]+p.vm)n++;d0+=em[i][s0];d1+=em[i][s1]}
+   if(n<p.vote*(b-a)){const t=d0>=d1?s0:s1;for(let i=a;i<b;i++)path[i]=t}}a=b}
+ const chords=[];path.forEach((s,i)=>{const c=s<NT?T[s]:null,l=chords[chords.length-1];if(l&&l.c===c)l.b1=i+1;else chords.push({c,b0:i,b1:i+1})});
+ /* slash chords: bar by bar within a chord, the bass (its first beat counts most) sits clearly on another note than the root */
+ {const o=[];for(const c of chords){if(!c.c){o.push(c);continue}let a=c.b0;while(a<c.b1){let b=a+1;while(b<c.b1&&((b-dph)%4+4)%4!==0)b++;if(c.b1-b<2)b=c.b1;
+    const s=new Float64Array(12);for(let i=a;i<b;i++){const w=i===a?p.slw:1;for(let k=0;k<12;k++)s[k]+=w*bb[i][k]}
+    const m=s.indexOf(Math.max(...s)),r=c.c.r,bass=m!==r&&s[m]>(c.c.pcs.includes(m)?p.sl1:p.sl2)*s[r]?m:undefined,l=o[o.length-1];
+    if(l&&l.c===c.c&&l.bass===bass&&l.b1===a)l.b1=b;else o.push({c:c.c,b0:a,b1:b,bass});a=b}}
+  chords.length=0;chords.push(...o)}
+ /* key, settled from the chords: the key whose scale holds most of them, and whose home chord is used most and at the ends (or its dominant at the very end) */
+ {const len=c=>c.b1-c.b0,ks=[];let j0=0,jl=chords.length-1;while(j0<jl&&!chords[j0].c)j0++;while(jl>j0&&!chords[jl].c)jl--;for(let r=0;r<12;r++)for(const mode of['maj','min']){const sc=(mode==='maj'?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10]).map(d=>(d+r)%12);let s=0;
+   chords.forEach((c,j)=>{if(!c.c)return;const L=len(c),tri=c.c.pcs.slice(0,3).every(k=>sc.includes(k)),home=c.c.r===r&&c.c.minor===(mode==='min');s+=L*(tri?1:0)+L*(home?.6:0)+(home&&(j<=1||j===jl)?(j===j0?4:3):0)+(j===jl&&!c.c.minor&&c.c.r===(r+7)%12?1.5:0)});
+   const pf=mode==='maj'?KMAJ:KMIN;s=s/nB+.15*corr([...tot],pf.map((_,k)=>pf[((k-r)%12+12)%12]));ks.push({root:r,mode,s})}
+  ks.sort((a,b)=>b.s-a.s);key={root:ks[0].root,mode:ks[0].mode,s:ks[0].s}}
+ return{key,down:dph,chords:chords.map(c=>{const o={b0:c.b0,b1:c.b1,r:c.c?c.c.r:-1,q:c.c?c.c.q:''};if(c.bass!==undefined)o.bass=c.bass;return o})}}
+/* ---------- sections ---------- */
+/* wT,wC,wL: weights of timbre, harmony and loudness in the bar-to-bar similarity; th: novelty a boundary must reach; lp: prior on section length in bars;
+   wR: weight of the chord sequence (vs timbre) when two sections are compared; tau: similarity above which two sections get the same letter */
+const AN_S={wT:.5,wC:.35,wL:.15,th:.35,lp:{8:0,4:-.12,16:-.08,12:-.3,24:-.4,2:-.6,6:-.6,10:-.6,14:-.6,20:-.5},lpOdd:-1.2,wR:.5,tau:.5,dl:.15,solo:.6};
+/* F: per-beat features (see anChords), dph: downbeat phase. Returns [{t0,t1,label,name,bars}] */
+function anSections(F,dph,p=AN_S){const{nB,beats,dur,bc,be,bm}=F;if(nB<24)return[];
+ /* bars: four beats from each downbeat (beats before the first downbeat make a short opening bar) */
+ const st=[];for(let i=dph;i<nB;i+=4)st.push(i);if(dph>0)st.unshift(0);if(nB-st[st.length-1]<3&&st.length>1)st.pop();
+ const n=st.length,en=k=>k+1<n?st[k+1]:nB,eMax=Math.max(...be,1e-9),NT=bm[0].length,loud=[],sil=[],tim=[],c12=[],c48=[];
+ for(let k=0;k<n;k++){let e=0,m=0;const t=new Float64Array(NT),c=new Float64Array(12),cc=new Float64Array(48);
+  for(let i=st[k];i<en(k);i++){e+=be[i];m++;for(let j=0;j<NT;j++)t[j]+=bm[i][j];const q=Math.min(3,i-st[k]);for(let j=0;j<12;j++){c[j]+=bc[i][j];cc[q*12+j]+=bc[i][j]}}
+  e/=m;loud.push(10*Math.log10(e/eMax+1e-7));sil.push(e<eMax*.004);tim.push(t.map(z=>z/m));const s=c.reduce((a,z)=>a+z,0)||1;c12.push(c.map(z=>z/s));c48.push(cc.map(z=>z/s))}
+ let a0=0,a1=n;while(a0<n&&sil[a0])a0++;while(a1>a0&&sil[a1-1])a1--;if(a1-a0<6)return[];
+ /* features relative to the song's average (z-scores for timbre), so that what the bars have in common does not count as similarity */
+ const zs=(V,sd)=>{const d=V[0].length,mu=new Float64Array(d),sg=new Float64Array(d);let m=0;for(let k=a0;k<a1;k++){m++;for(let j=0;j<d;j++){mu[j]+=V[k][j];sg[j]+=V[k][j]**2}}
+  for(let j=0;j<d;j++){mu[j]/=m;sg[j]=Math.sqrt(Math.max(1e-12,sg[j]/m-mu[j]**2))}return V.map(v=>v.map((z,j)=>(z-mu[j])/(sd?sg[j]+1e-3:1)))};
+ const cos=(a,b)=>{let s=0,x=0,y=0;for(let i=0;i<a.length;i++){s+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i]}return s/Math.sqrt(x*y+1e-12)};
+ const tz=zs(tim,1),cz=zs(c12,0),rz=zs(c48,0);
+ const nov=new Float64Array(n+1),Sh=[],Sr=[];for(let i=0;i<n;i++){Sh.push(new Float64Array(n));Sr.push(new Float64Array(n))}
+ for(let i=a0;i<a1;i++)for(let j=i;j<a1;j++){const T=cos(tz[i],tz[j]),L=1-Math.min(1,Math.abs(loud[i]-loud[j])/10)*2;
+  Sh[i][j]=Sh[j][i]=p.wT*T+p.wC*cos(cz[i],cz[j])+p.wL*L;Sr[i][j]=Sr[j][i]=p.wR*cos(rz[i],rz[j])+(1-p.wR)*(.75*T+.25*L)}
+ /* novelty: how different the bars before and after a bar line are, compared with how alike each side is in itself (checkerboard kernel, 4 and 8 bars) */
+ for(let b=a0+2;b<=a1-2;b++){let v=0;for(const L of[4,8]){const g=i=>Math.exp(-.5*((i+.5)/(L*.6))**2);let wa=0,wb=0,wx=0,sa=0,sb=0,sx=0;
+   for(let i=-L;i<L;i++)for(let j=-L;j<L;j++){const x=b+i,y=b+j;if(x<a0||y<a0||x>=a1||y>=a1||x===y)continue;const w=g(i<0?-i-1:i)*g(j<0?-j-1:j),s=Sh[x][y];if(i<0&&j<0){sa+=w*s;wa+=w}else if(i>=0&&j>=0){sb+=w*s;wb+=w}else{sx+=w*s;wx+=w}}
+   v+=.5*(.5*(sa/(wa||1)+sb/(wb||1))-sx/(wx||1))}nov[b]=Math.max(0,v)}
+ {const pk=[];for(let b=a0+1;b<a1;b++)if(nov[b]>nov[b-1]&&nov[b]>=nov[b+1])pk.push(nov[b]);pk.sort((x,y)=>y-x);const sc=pk[Math.min(3,pk.length-1)]||1;for(let b=0;b<=n;b++)nov[b]=Math.min(1.5,nov[b]/sc)}
+ /* boundaries: the set of bar lines with the most novelty, where sections of 8 (4, 16) bars cost nothing and odd lengths cost a lot (dynamic programming) */
+ const best=new Float64Array(n+1).fill(-1e9),from=new Int32Array(n+1);best[a0]=0;
+ for(let j=a0+1;j<=a1;j++)for(let i=Math.max(a0,j-32);i<j;i++){const l0=j-i,end=j===a1,len=end&&l0>4&&l0%4<=2?l0-l0%4:l0/* a closing bar or two after the last section belongs to it */,edge=i===a0||end,lp=end&&l0<3&&i>a0?-2:p.lp[len]!==undefined?p.lp[len]:edge&&len<8?-.5:p.lpOdd,s=best[i]+(i>a0?nov[i]-p.th:0)+(edge&&len<=8?Math.max(lp,-.3):lp);if(s>best[j]){best[j]=s;from[j]=i}}
+ let segs=[];for(let j=a1;j>a0;j=from[j])segs.unshift({a:from[j],b:j});
+ /* which sections are the same: bar by bar (chords in order, timbre, loudness), then average-link clustering.
+    A longer section is compared tile by tile (a 16-bar verse is twice the 8-bar verse: every tile must match); bars that differ weigh double */
+ const al=(x,y,o)=>{const L=x.b-x.a,v=[];for(let k=0;k<L;k++)v.push(Sr[x.a+k][y.a+o+k]);v.sort((p,q)=>p-q);let s=0,w=0;v.forEach((z,k)=>{const g=k<L/2?2:1;s+=g*z;w+=g});return s/w};
+ const sim=(x,y)=>{if(x.b-x.a>y.b-y.a)[x,y]=[y,x];const L=x.b-x.a,Ly=y.b-y.a;if(Ly===L)return al(x,y,0);if(Ly%L||L<4){let bs=-1;for(let o=0;o+L<=Ly;o++)bs=Math.max(bs,al(x,y,o));return bs-p.dl}let ms=1;for(let o=0;o+L<=Ly;o+=L)ms=Math.min(ms,al(x,y,o));return ms};
+ /* a long section whose halves differ, one of them matching another section, is two sections (a boundary without much novelty) */
+ for(let i=0;i<segs.length;i++){const s=segs[i],L=s.b-s.a;if(L<8||L%8)continue;const h1={a:s.a,b:s.a+L/2},h2={a:s.a+L/2,b:s.b};if(sim(h1,h2)>=p.tau)continue;
+  if(segs.some(t=>t!==s&&t.b-t.a<=L/2&&(sim(t,h1)>p.tau)!==(sim(t,h2)>p.tau))){segs.splice(i,1,h1,h2);i++}}
+ const m=segs.length,M=segs.map(x=>segs.map(y=>x===y?1:sim(x,y)));let cl=segs.map((_,i)=>[i]);
+ for(;;){let bs=p.tau,bi=-1,bj=-1;for(let i=0;i<cl.length;i++)for(let j=i+1;j<cl.length;j++){let s=0;for(const x of cl[i])for(const y of cl[j])s+=M[x][y];s/=cl[i].length*cl[j].length;if(s>bs){bs=s;bi=i;bj=j}}
+  if(bi<0)break;cl[bi]=cl[bi].concat(cl[bj]);cl.splice(bj,1)}
+ cl.forEach((c,ci)=>c.forEach(i=>segs[i].c=ci));
+ /* neighbours with the same letter are one section; letters in order of appearance */
+ {const o=[];for(const s of segs){const l=o[o.length-1];if(l&&l.c===s.c)l.b=s.b;else o.push({...s})}segs=o}
+ const ids=[];segs.forEach(s=>{if(!ids.includes(s.c))ids.push(s.c);s.c=ids.indexOf(s.c)});
+ /* names. Chorus: repeated and loud. Verse: repeated, leads to the chorus (pre-chorus between them). Intro/outro: the ends. One-offs: solo when the
+    chords are a known section's with another sound, bridge otherwise (second half) or interlude. Nothing repeats: 'Part A', 'Part B'. */
+ const K=ids.length,cs=[];for(let c=0;c<K;c++){const ss=segs.filter(s=>s.c===c);let l=0,bars=0;for(const s of ss)for(let k=s.a;k<s.b;k++){l+=loud[k];bars++}cs.push({c,n:ss.length,bars,loud:l/bars,name:''})}
+ const rep=cs.filter(c=>c.n>1),mL=cs.reduce((a,c)=>a+c.loud*c.bars,0)/(a1-a0),nextOf=(x,y)=>segs.filter((s,i)=>s.c===x.c&&segs[i+1]&&segs[i+1].c===y.c).length;
+ let cho=null,ver=null,pre=null;for(const c of rep){c.sc=(c.loud-mL)/3+.5*c.n;if(!cho||c.sc>cho.sc)cho=c}
+ if(cho){cho.name='Chorus';const lead=rep.filter(c=>c!==cho).map(c=>({c,k:nextOf(c,cho)})).filter(x=>x.k>0&&x.k*2>=x.c.n).sort((x,y)=>y.k-x.k)[0];
+  if(lead){const bf=rep.filter(c=>c!==cho&&c!==lead.c).map(c=>({c,k:nextOf(c,lead.c)})).filter(x=>x.k>0&&x.k*2>=x.c.n).sort((x,y)=>y.k-x.k)[0];if(bf){ver=bf.c;pre=lead.c}else ver=lead.c}
+  else ver=rep.filter(c=>c!==cho).sort((x,y)=>y.bars-x.bars)[0]||null}
+ else if(rep.length){ver=rep.sort((x,y)=>y.bars-x.bars)[0]}
+ if(ver)ver.name='Verse';if(pre)pre.name='Pre-chorus';
+ const chSim=(s,c)=>{let bs=-1;for(const t of segs)if(t.c===c.c){let x=s,y=t;if(x.b-x.a>y.b-y.a)[x,y]=[y,x];const L=x.b-x.a;for(let o=0;o+L<=y.b-y.a;o++){let v=0;for(let k=0;k<L;k++)v+=cos(rz[x.a+k],rz[y.a+o+k]);bs=Math.max(bs,v/L)}}return bs};
+ const cnt={},tot={};segs.forEach((s,i)=>{const c=cs[s.c];let nm=c.name;
+  if(!nm){if(!rep.length)nm='Part '+String.fromCharCode(65+Math.min(25,s.c));/* nothing repeats (a short clip): no roles to tell */else if(i===0)nm='Intro';else if(i===segs.length-1)nm='Outro';else if(c.n===1&&[ver,cho].some(k=>k&&chSim(s,k)>p.solo))nm='Solo';else if(c.n===1&&s.a-a0>=(a1-a0)*.4)nm='Bridge';else nm='Interlude'}
+  s.nm=nm;tot[nm]=(tot[nm]||0)+1});
+ return segs.map(s=>{const k=(cnt[s.nm]=(cnt[s.nm]||0)+1);return{t0:beats[st[s.a]],t1:s.b<n?beats[st[s.b]]:dur,label:String.fromCharCode(65+Math.min(25,s.c)),name:s.nm+(tot[s.nm]>1?' '+k:''),bars:s.b-s.a}})}
+async function analyzeSong(x,prog=()=>{},cancel=()=>false,opt){const sr=AN_SR,dur=x.length/sr;
  /* pass 1: short frames (2048, hop 256) for onsets and melody salience */
  const N1=2048,H1=256,B1=Math.ceil(5000*N1/sr),F1=Math.max(1,Math.floor(x.length/H1)),fr=sr/H1,fft1=fftMake(N1),mag=new Float64Array(N1/2),prev=new Float64Array(B1);
  const onset=new Float32Array(F1),lowOn=new Float32Array(F1),energy=new Float32Array(F1);
+ /* band energies (16 bands, 60 Hz - 5 kHz, equal steps in log frequency): the timbre that tells sections apart */
+ const band=new Float32Array(F1*AN_NB),bandOf=new Uint8Array(B1);for(let i=1;i<B1;i++)bandOf[i]=Math.max(0,Math.min(AN_NB-1,Math.floor(AN_NB*Math.log(i*sr/N1/60)/Math.log(5000/60))));
  const binLo=Math.floor(150*N1/sr);
  for(let f=0;f<F1;f++){fft1(x,f*H1-N1/2,mag);let e=0,fl=0,lf=0;
-  for(let i=1;i<B1;i++){const m=mag[i];e+=m*m;const l=Math.log1p(100*m),d=l-prev[i];if(d>0){fl+=d;if(i<binLo)lf+=d}prev[i]=l}
+  const fb=f*AN_NB;
+  for(let i=1;i<B1;i++){const m=mag[i];e+=m*m;band[fb+bandOf[i]]+=m*m;const l=Math.log1p(100*m),d=l-prev[i];if(d>0){fl+=d;if(i<binLo)lf+=d}prev[i]=l}
   onset[f]=fl;lowOn[f]=lf;energy[f]=e;
   if(f%1500===0){prog(.25*f/F1,'Listening for the beat');await anYield();if(cancel())return null}}
  /* tempo: autocorrelation of the onset curve with a preference for 70–150 BPM */
@@ -2040,50 +2153,56 @@ async function analyzeSong(x,prog=()=>{},cancel=()=>false){const sr=AN_SR,dur=x.
   P=med(ivs());ph=beats[0];beats[0]=Math.max(0,ph);grid=mean(beats)}
  const bpm=60/P,nB=beats.length,bEnd=i=>i+1<nB?beats[i+1]:beats[i]+P;
  prog(.4,'Finding the chords');await anYield();
- /* pass 2: long frames (8192, hop 1024) for chroma and bass */
- const N2=8192,H2=1024,F2=Math.max(1,Math.floor(x.length/H2)),fft2=fftMake(N2),mag2=new Float64Array(N2/2),fr2=sr/H2;
- const pcOf=new Int8Array(N2/2).fill(-1),wt=new Float64Array(N2/2),bassOf=new Int8Array(N2/2).fill(-1);
- for(let i=1;i<N2/2;i++){const fq=i*sr/N2;if(fq<55||fq>2100)continue;const m=69+12*Math.log2(fq/440),r=Math.round(m);if(Math.abs(m-r)>.35)continue;const pc=((r%12)+12)%12;if(fq<200){bassOf[i]=pc}if(fq>=140){pcOf[i]=pc;wt[i]=fq<260?.5:fq<1000?1:.6}}
- const chF=new Float32Array(F2*12),baF=new Float32Array(F2*12),lg2=new Float64Array(N2/2);
- for(let f=0;f<F2;f++){fft2(x,f*H2-N2/2,mag2);for(let i=1;i<N2/2;i++)lg2[i]=Math.log1p(1000*mag2[i]);
-  for(let i=2;i<N2/2-1;i++){if(pcOf[i]<0&&bassOf[i]<0)continue;const m=mag2[i];if(m<mag2[i-1]||m<mag2[i+1])continue;const w=Math.max(4,Math.round(i*.06));let s2=0,n2=0;for(let j=i-w;j<=i+w;j+=2){if(j>0&&j<N2/2){s2+=lg2[j];n2++}}const pk=lg2[i]-s2/n2>.7?Math.sqrt(m):0;if(pcOf[i]>=0)chF[f*12+pcOf[i]]+=pk*wt[i];if(bassOf[i]>=0)baF[f*12+bassOf[i]]+=pk}
-  if(f%120===0){prog(.4+.55*f/F2,'Finding the chords');await anYield();if(cancel())return null}}
- const bc=[],bb=[],be=[];for(let i=0;i<nB;i++){const a=Math.floor(beats[i]*fr2),b=Math.max(a+1,Math.floor(bEnd(i)*fr2)),c=new Float64Array(12),d=new Float64Array(12);let n=0;
-  for(let f=a;f<b&&f<F2;f++){for(let k=0;k<12;k++){c[k]+=chF[f*12+k];d[k]+=baF[f*12+k]}n++}let en=0;const f0=Math.floor(beats[i]*fr),f1=Math.floor(bEnd(i)*fr);for(let f=f0;f<f1&&f<F1;f++)en+=energy[f];
-  bc.push(c);bb.push(d);be.push(en/Math.max(1,f1-f0))}
- const nrm=v=>{let s=0;for(const z of v)s+=z*z;s=Math.sqrt(s)||1;return v.map(z=>z/s)};
- /* key */
- const tot=new Float64Array(12);bc.forEach(c=>c.forEach((z,k)=>tot[k]+=z));let key={s:-2};for(let r=0;r<12;r++)for(const[mode,pf]of[['maj',KMAJ],['min',KMIN]]){const s=corr([...tot],pf.map((_,k)=>pf[((k-r)%12+12)%12]));if(s>key.s)key={root:r,mode,s}}
- /* chords: major and minor triads scored per beat, smoothed with a Viterbi pass that prefers changes on bar lines */
- const QI={maj:[0,4,7],min:[0,3,7],'7':[0,4,7,10],maj7:[0,4,7,11],m7:[0,3,7,10]},cen=v=>{const m=v.reduce((a,z)=>a+z,0)/12;return nrm(v.map(z=>z-m))};
- const T=[];for(let r=0;r<12;r++)for(const q in QI){const t=new Array(12).fill(0);QI[q].forEach((iv,j)=>t[(r+iv)%12]=j===0?1:j===2?.85:j===3?.75:.9);T.push({r,q,t:cen(t),seven:QI[q].length>3})}
- const sc=key.mode==='maj'?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10],dia=new Set();sc.forEach((d,i)=>{const th=sc[(i+2)%7]-d,q=((th%12)+12)%12===4?'maj':((th%12)+12)%12===3?'min':'';if(q)dia.add(((d+key.root)%12)+q)});
- const eMax=Math.max(...be,1e-9),em=bc.map((c,i)=>{const v=cen([...c]),bm=Math.max(...bb[i])||1,bn=bb[i].map(z=>z/bm),quiet=be[i]<eMax*.004;
-  return T.map(t=>quiet?-1:t.t.reduce((s,z,k)=>s+z*v[k],0)+.3*bn[t.r]+(dia.has(t.r+(t.q==='min'||t.q==='m7'?'min':'maj'))?.05:0)-(t.seven?.06:0)).concat(quiet?.9:.1)});
- /* downbeat: the phase (of four) where chord changes and low-end hits are most common */
- let raw=em.map(e=>e.indexOf(Math.max(...e)));let dph=0,dbs=-1;for(let k=0;k<4;k++){let s=0,n=0;for(let i=1;i<nB;i++)if((i%4)===k){s+=(raw[i]!==raw[i-1]?1:0)+.002*(lowOn[Math.round(beats[i]*fr)]||0);n++}s/=n||1;if(s>dbs){dbs=s;dph=k}}
- const S0=T.length+1,vit=[],back=[];let cur=em[0]||[];for(let i=1;i<nB;i++){const pen=((i-dph)%4+4)%4===0?.1:((i-dph)%2+2)%2===0?.24:.4,bi=cur.indexOf(Math.max(...cur)),bv=cur[bi],nx=new Array(S0),bk=new Int16Array(S0);
-  for(let s=0;s<S0;s++){const stay=cur[s],move=bv-pen;if(stay>=move){nx[s]=stay+em[i][s];bk[s]=s}else{nx[s]=move+em[i][s];bk[s]=bi}}back.push(bk);cur=nx}
- const path=new Array(nB);path[nB-1]=cur.indexOf(Math.max(...cur));for(let i=nB-1;i>0;i--)path[i-1]=back[i-1][path[i]];
- const chords=[];path.forEach((s,i)=>{const c=s<T.length?{r:T[s].r,q:T[s].q}:null,l=chords[chords.length-1];if(l&&((!l.c&&!c)||(l.c&&c&&l.c.r===c.r&&l.c.q===c.q)))l.b1=i+1;else chords.push({c,b0:i,b1:i+1})});
- /* key, settled from the chords: the key whose scale holds most of them, and whose home chord is used most and at the ends */
- {const len=c=>c.b1-c.b0,isMin=q=>q==='min'||q==='m7',ks=[];for(let r=0;r<12;r++)for(const mode of['maj','min']){const scl=(mode==='maj'?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10]).map(d=>(d+r)%12);let s=0;
-   chords.forEach((c,j)=>{if(!c.c)return;const L=len(c),tri=QI[c.c.q].slice(0,3).every(iv=>scl.includes((c.c.r+iv)%12)),home=c.c.r===r&&isMin(c.c.q)===(mode==='min');s+=L*(tri?1:0)+L*(home?.6:0)+(home&&(j<=1||j===chords.length-1)?3:0)});
-   const pf=mode==='maj'?KMAJ:KMIN;s=s/nB+.15*corr([...tot],pf.map((_,k)=>pf[((k-r)%12+12)%12]));ks.push({root:r,mode,s})}
-  ks.sort((a,b)=>b.s-a.s);key={root:ks[0].root,mode:ks[0].mode,s:ks[0].s}}
- prog(1,'Done');
- return{dur,bpm,P,ph,beats,tempoSteady,maxDev,down:dph,key,chords:chords.map(c=>({t0:beats[c.b0],t1:c.b1<nB?beats[c.b1]:dur,r:c.c?.r??-1,q:c.c?.q||''})),grid}}
+ /* pass 2: long frames (8192, hop 1024). Spectral peaks (sub-bin frequency by a parabola through the log magnitudes) are kept,
+    so that the tuning can be measured first and each peak then lands on the right note; peaks that stand out of their
+    neighbourhood are the harmonic part of the sound (drums and noise have none). */
+ const N2=8192,H2=1024,F2=Math.max(1,Math.floor(x.length/H2)),fft2=fftMake(N2),mag2=new Float64Array(N2/2),fr2=sr/H2,lg2=new Float64Array(N2/2);
+ const iLo=Math.max(2,Math.floor(38*N2/sr)),iHi=Math.min(N2/2-2,Math.ceil(2100*N2/sr)),iTop=Math.min(N2/2-1,iHi+Math.round(iHi*.06)+1),pkM=[],pkA=[],pk0=new Int32Array(F2+1);
+ for(let f=0;f<F2;f++){fft2(x,f*H2-N2/2,mag2);for(let i=1;i<=iTop;i++)lg2[i]=Math.log1p(1000*mag2[i]);
+  for(let i=iLo;i<=iHi;i++){const m=mag2[i];if(m<mag2[i-1]||m<mag2[i+1])continue;const w=Math.max(4,Math.round(i*.06));let s2=0,n2=0;for(let j=i-w;j<=i+w;j+=2){if(j>0&&j<=iTop){s2+=lg2[j];n2++}}if(lg2[i]-s2/n2<=.7)continue;
+   const a=Math.log(mag2[i-1]+1e-9),b=Math.log(m+1e-9),c=Math.log(mag2[i+1]+1e-9),dn=a-2*b+c,d=dn<0?Math.max(-.5,Math.min(.5,.5*(a-c)/dn)):0;
+   pkM.push(69+12*Math.log2((i+d)*sr/N2/440));pkA.push(Math.sqrt(m))}
+  pk0[f+1]=pkM.length;
+  if(f%120===0){prog(.4+.5*f/F2,'Finding the chords');await anYield();if(cancel())return null}}
+ /* tuning: where the peaks sit between the notes of A = 440 Hz (in semitones, -0.5..0.5) */
+ let tune=0;{let cs=0,sn=0,sa=0;for(let j=0;j<pkM.length;j++){if(pkM[j]<47)continue;const a=pkA[j],p=2*Math.PI*pkM[j];cs+=a*Math.cos(p);sn+=a*Math.sin(p);sa+=a}if(Math.hypot(cs,sn)>.2*sa)tune=Math.atan2(sn,cs)/(2*Math.PI)}
+ /* chroma: treble (130-2100 Hz) for the chord, bass (38-250 Hz, mostly below 120) for the root and slash chords. A peak a twelfth, two octaves and a third or two octaves and a
+    seventh above another peak is mostly that note's 3rd, 5th or 7th overtone: it counts less, so that overtones do not pose as fifths, thirds and sevenths. */
+ const chF=new Float32Array(F2*12),baF=new Float32Array(F2*12),PP=AN_P;
+ for(let f=0;f<F2;f++){const j0=pk0[f],j1=pk0[f+1];for(let j=j0;j<j1;j++){const m=pkM[j]-tune,r=Math.round(m),dv=Math.abs(m-r);if(dv>=PP.tw1)continue;const tw=dv<PP.tw0?1:(PP.tw1-dv)/(PP.tw1-PP.tw0);
+   let a3=0,a5=0,a7=0;for(let k=j0;k<j;k++){const dm=pkM[j]-pkM[k];if(dm>34.1)continue;if(dm<18.6)break;if(Math.abs(dm-19.02)<.35)a3=Math.max(a3,pkA[k]);else if(Math.abs(dm-27.86)<.35)a5=Math.max(a5,pkA[k]);else if(Math.abs(dm-33.69)<PP.w7)a7=Math.max(a7,pkA[k])}
+   const pc=((r%12)+12)%12,fq=440*2**((m-69)/12),a=pkA[j];
+   if(fq>=130)chF[f*12+pc]+=tw*Math.max(0,a-Math.max(PP.h3*a3,PP.h5*a5,PP.h7*a7))*(fq<260?.5:fq<1000?1:.6);
+   if(fq<250)baF[f*12+pc]+=Math.max(0,a-PP.b3*a3)*(fq<120?1:(250-fq)/130)}}
+ /* per beat: treble chroma, bass chroma, energy, band energies (timbre) */
+ const bc=[],bb=[],be=[],bm=[],low=[];for(let i=0;i<nB;i++){const a=Math.floor(beats[i]*fr2),b=Math.max(a+1,Math.floor(bEnd(i)*fr2)),c=new Float64Array(12),d=new Float64Array(12),mb=new Float64Array(2*AN_NB);
+  for(let f=a;f<b&&f<F2;f++)for(let k=0;k<12;k++){c[k]+=chF[f*12+k];d[k]+=baF[f*12+k]}
+  let en=0,n=0;const f0=Math.floor(beats[i]*fr),f1=Math.floor(bEnd(i)*fr);for(let f=f0;f<f1&&f<F1;f++){en+=energy[f];n++;for(let k=0;k<AN_NB;k++){const l=Math.log(1e-7+band[f*AN_NB+k]);mb[k]+=l;mb[AN_NB+k]+=l*l}}
+  for(let k=0;k<AN_NB;k++){mb[k]/=n||1;mb[AN_NB+k]=Math.sqrt(Math.max(0,mb[AN_NB+k]/(n||1)-mb[k]*mb[k]))}
+  bc.push(c);bb.push(d);be.push(en/Math.max(1,f1-f0));bm.push(mb);low.push(lowOn[Math.round(beats[i]*fr)]||0)}
+ prog(.92,'Finding the chords');await anYield();if(cancel())return null;
+ const F={nB,beats,dur,P,bc,bb,be,bm,low,tune},C=anChords(F,PP);
+ prog(.96,'Finding the sections');await anYield();
+ const sections=anSections(F,C.down);
+ prog(1,'Done');if(opt&&opt.feat)opt.feat(F);/* test tools only: the per-beat features */
+ return{dur,bpm,P,ph,beats,tempoSteady,maxDev,down:C.down,key:C.key,tune:tune*100,chords:C.chords.map(c=>{const r={t0:beats[c.b0],t1:c.b1<nB?beats[c.b1]:dur,r:c.r,q:c.q};if(c.bass!==undefined)r.bass=c.bass;return r}),sections,grid}}
+
 const SONGX=/\.(mp3|wav|m4a|aac|flac|ogg|oga|opus|webm|wma|aiff?)$/i;
 
 /* ---------- learn a song from a recording: Basic Pitch writes down the notes, the analysis above finds beat, key and chords ---------- */
 const SG={busy:false,cancel:false,res:null},SGCANCEL=new Error('cancelled');
-const FLATS=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'],QN={maj:'',min:'m','7':'7',maj7:'maj7',m7:'m7'},QIV={maj:[0,4,7],min:[0,3,7],'7':[0,4,7,10],maj7:[0,4,7,11],m7:[0,3,7,10]};
+const FLATS=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'],QN={...AN_QN},QIV={...AN_QIV},QPC=q=>[...new Set((QIV[q]||QIV.maj).map(x=>x%12))].sort((a,b)=>a-b);
 /* flat spellings for keys that use flats (F, B♭, E♭, A♭, D♭, G♭ major and their relative minors) */
 const flatKey=(r,mode)=>[5,10,3,8,1,6].includes(mode==='min'?(r+3)%12:r);
 function loadJS(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Could not load the note finder ('+src+')'));document.head.appendChild(s)})}
 let BPL=null,INSTL=null;
+let BPNOGL=false;
+/* run the note finder; if the graphics card's WebGL fails part-way, start again on the processor */
+async function bpRun(x,fr,on,pg){let b=await bpLoad();const cb=(f,o)=>{fr.push(...f);on.push(...o)};
+ try{await b.bp.evaluateModel(x,cb,pg);return b}catch(e){if(!b.gpu||(typeof SGCANCEL!=='undefined'&&e===SGCANCEL))throw e;console.warn('WebGL failed, using the processor',e);
+  BPNOGL=true;BPL=null;fr.length=0;on.length=0;b=await bpLoad();await b.bp.evaluateModel(x,cb,pg);return b}}
 async function bpLoad(){if(BPL)return BPL;if(!window.KSBP)await loadJS('vendor/basicpitch.js');if(!window.KSBP_MODEL)await loadJS('vendor/bpmodel.js');
- const L=window.KSBP,M=window.KSBP_MODEL,tf=L.tf;try{await tf.setBackend('webgl');await tf.ready()}catch{}if(tf.getBackend()!=='webgl'){await tf.setBackend('cpu');await tf.ready()}
+ const L=window.KSBP,M=window.KSBP_MODEL,tf=L.tf;if(!BPNOGL)try{await tf.setBackend('webgl');await tf.ready()}catch{}if(BPNOGL||tf.getBackend()!=='webgl'){await tf.setBackend('cpu');await tf.ready()}
  const w=unb64(M.weights),model=tf.loadGraphModel(tf.io.fromMemory({modelTopology:M.topology,weightSpecs:M.specs,weightData:w.buffer}));
  return BPL={L,bp:new L.BasicPitch(model),gpu:tf.getBackend()==='webgl'}}
 async function learnSongOpen(){if(SG.busy)return;if(KS){let r;try{r=await KS.openAudio()}catch(e){toast(errMsg(e));return}if(r)learnSong(r.data,r.name)}else $('#sfile').click()}
@@ -2100,8 +2219,8 @@ async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBu
   songStep(.03,'Preparing the audio');const oc=new OfflineAudioContext(1,Math.ceil(len/sr*AN_SR),AN_SR),src=oc.createBufferSource(),b1=oc.createBuffer(1,len,sr);b1.copyToChannel(mono,0);src.buffer=b1;src.connect(oc.destination);src.start();
   const x=(await oc.startRendering()).getChannelData(0);if(SG.cancel)throw SGCANCEL;
   const an=await analyzeSong(x,(p,t)=>songStep(.05+p*.25,t),()=>SG.cancel);if(!an)throw SGCANCEL;
-  songStep(.31,'Loading the note finder');const {L,bp,gpu}=await bpLoad();const fr=[],on=[];
-  await bp.evaluateModel(x,(f,o)=>{fr.push(...f);on.push(...o)},p=>{if(SG.cancel)throw SGCANCEL;songStep(.33+p*.62,'Writing down the notes'+(gpu?'':' (this PC has no graphics acceleration here, so it takes longer)'))});
+  songStep(.31,'Loading the note finder');const fr=[],on=[];
+  const {L}=await bpRun(x,fr,on,p=>{if(SG.cancel)throw SGCANCEL;songStep(.33+p*.62,'Writing down the notes'+(BPL&&BPL.gpu?'':' (this PC has no graphics acceleration here, so it takes longer)'))});
   if(SG.cancel)throw SGCANCEL;songStep(.93,'Listening for the instruments');await anYield();
   /* which instruments play: YAMNet hears the sound, a small classifier on top names the instrument families */
   let inst=null;try{if(!INSTL)INSTL=(async()=>{for(const f of['yamnet_model','yamnet_weights','inst_head','inst'])await loadJS('vendor/inst/'+f+'.js')})().catch(e=>{INSTL=null;throw e});await INSTL;
@@ -2167,6 +2286,8 @@ function tidyHeard(raw){const ns=[...raw].sort((a,b)=>a.t-b.t),out=[],drop=new S
  for(let i=0;i<ns.length;i++){const g=ns[i];for(let j=i-1;j>=0&&g.t-ns[j].t<.06;j--){const f=ns[j],iv=g.n-f.n;if((iv===12||iv===19||iv===24)&&g.v<f.v*.5){drop.add(i);break}}
   if(drop.has(i))continue;for(let j=i+1;j<ns.length&&ns[j].t-g.t<.06;j++){const f=ns[j],iv=g.n-f.n;if((iv===12||iv===19||iv===24)&&g.v<f.v*.5){drop.add(i);break}}}
  const last=new Map();ns.forEach((g,i)=>{if(drop.has(i))return;const p=last.get(g.n);if(p&&g.t-(p.t+p.d)<.035&&g.v<p.v*.8){p.d=Math.max(p.d,g.t+g.d-p.t);return}const c={...g};last.set(g.n,c);out.push(c)});return out}
+/* the analyser's sections, on bar lines, as section markers */
+function songSecs(an,B,sig){const out=[];for(const x of an.sections||[]){const t=Math.max(0,Math.round(B(x.t0)/sig)*sig);if(out.length&&t<=out[out.length-1].t)continue;out.push({t,n:String(x.name||x.label||'Section').slice(0,30)})}return out}
 /* build the project from what learnSong found: a song (tune, chords, bass notes) or a piano piece (both hands, every note) */
 function songBuild(arr){const L=SG.last;if(!L)return;const an=L.an;if(T.on)stop();if(LS.on)lessonExit();
  const back=snap(),bpm=Math.round(6000/an.P)/100,spb=60/bpm,sig=4,tD=an.beats[an.down]??an.beats[0]??0,steady=an.tempoSteady!==false,lead=steady?tD/spb:an.down-beatPos(0,an.beats),pre=tD>.05?Math.ceil(lead/sig-1e-6):0,
@@ -2174,9 +2295,9 @@ function songBuild(arr){const L=SG.last;if(!L)return;const an=L.an;if(T.on)stop(
  const q=b=>Math.round(b*4)/4,notes=[];for(const n of(arr==='piano'?tidyHeard(L.raw):L.raw)){const t=q(B(n.t)),e=q(B(n.t+n.d));if(t<0||n.n<21||n.n>108)continue;notes.push({t,n:n.n,v:clamp(.45+.55*n.v,.2,1),d:Math.max(.25,e-t)})}
  notes.sort((a,b)=>a.t-b.t||b.n-a.n);
  const chords=[],lh=[],marks=[];let prev=null;
- an.chords.forEach(c=>{if(c.r<0)return;const a=Math.round(B(c.t0)),b=Math.round(B(c.t1));if(b<=a||b<=0)return;const a0=Math.max(0,a);marks.push({t:a0,n:NM[c.r]+QN[c.q]});
-  for(let s=a0;s<b;){const e=Math.min(b,(Math.floor(s/sig)+1)*sig),v=gVoice(QIV[c.q],c.r,prev,60);prev=v;v.forEach(n=>chords.push({t:s,n,v:.62,d:Math.max(.25,e-s-.05)}));
-   const r=c.r<5?48+c.r:36+c.r;lh.push({t:s,n:r,v:.7,d:Math.max(.25,e-s-.05)});s=e}});
+ an.chords.forEach(c=>{if(c.r<0)return;const a=Math.round(B(c.t0)),b=Math.round(B(c.t1));if(b<=a||b<=0)return;const a0=Math.max(0,a);const bs=c.bass!=null&&c.bass!==c.r?c.bass:null;marks.push({t:a0,n:NM[c.r]+(QN[c.q]??'')+(bs!=null?'/'+NM[bs]:'')});
+  for(let s=a0;s<b;){const e=Math.min(b,(Math.floor(s/sig)+1)*sig),v=gVoice(QPC(c.q),c.r,prev,60);prev=v;v.forEach(n=>chords.push({t:s,n,v:.62,d:Math.max(.25,e-s-.05)}));
+   const rb=bs??c.r,r=rb<5?48+rb:36+rb;lh.push({t:s,n:r,v:.7,d:Math.max(.25,e-s-.05)});s=e}});
  const mk=(p,nm,ns,vol,col)=>{const t=mkTrack(fpatch(p),nm);t.notes=ns.slice(0,MAXN);t.vol=vol;t.color=col;return t};let tr,nmel;
  if(arr==='piano'){const h=splitHands(notes);nmel=h.r.length;tr=[mk('Concert Grand','Right hand',h.r,.8,COLORS[0]),mk('Concert Grand','Left hand',h.l,.72,COLORS[1]),mk('Electric Piano','Chords',chords,.45,COLORS[2])];tr[2].mute=true}
  else if(arr==='band'){const bd=bandArrange(L,notes,chords,lh,B,q,marks,bpm);nmel=bd.nmel;tr=bd.tr.map(([p,nm,ns,vol],i)=>mk(p,nm,ns,vol,COLORS[i%COLORS.length]));tr.forEach((t,i)=>{if(bd.tr[i][4])t.mute=true})}
@@ -2184,7 +2305,7 @@ function songBuild(arr){const L=SG.last;if(!L)return;const an=L.an;if(T.on)stop(
   const mel=[];for(const n of notes){if(n.n<55)continue;const l=mel[mel.length-1];if(l&&Math.abs(l.t-n.t)<1e-6)continue;if(l&&l.t+l.d>n.t+1e-6){if(n.n<l.n)continue;l.d=Math.max(.25,n.t-l.t)}mel.push({...n})}nmel=mel.length;
   tr=[mk('Concert Grand','Melody',mel,.7,COLORS[0]),mk('Electric Piano','Chords',chords,.45,COLORS[1]),mk('Concert Grand','Left hand',lh,.5,COLORS[2]),mk('Soft Piano','All notes',notes,.5,COLORS[3])];tr[3].mute=true}
  const o=mkVox('Original');o.color='#a3a6b0';o.vol=.85;Object.assign(o.patch,{gain:0,lowcut:20,air:0,comp:0,rev:0,dly:0,pump:0});o.clips=[{t:Math.max(0,B(0)),b:L.id,o:Math.max(0,-B(0))*spb,l:L.dur}];
- S.tracks=tr;S.vox=[o];S.sel=0;S.vsel=-1;S.bpm=bpm;S.sig=sig;S.loop={on:false,a:0,b:sig*4};S.head=0;S.chords=marks;S.lyr=[];S.secs=[];S.name=L.name.slice(0,80)||'Song';
+ S.tracks=tr;S.vox=[o];S.sel=0;S.vsel=-1;S.bpm=bpm;S.sig=sig;S.loop={on:false,a:0,b:sig*4};S.head=0;S.chords=marks;S.lyr=[];S.secs=songSecs(an,B,sig);S.name=L.name.slice(0,80)||'Song';
  S.perf.root=NAMES[an.key.root];S.perf.scale=an.key.mode==='maj'?'Major':'Natural minor';projPath=null;if(KS)KS.newDoc().catch(()=>{});afterReplace(back);afterLoad();R.x0=0;drawRoll();renderModes();
  SG.res={bpm,key:NM[an.key.root]+(an.key.mode==='maj'?' major':' minor'),dur:L.dur,mel:nmel,chords:marks.length,cut:L.cut,steady,arr,heard:heardList(L)};songResults()}
 /* change the song's key: notes, chord names, the key, and recordings (pitch-shifted at the same speed: resampled, then stretched back) */
@@ -2211,7 +2332,7 @@ function songResults(){const r=SG.res;if(!r)return;const m=Math.floor(r.dur/60),
  $('#sgarr').value=r.arr;$('#sgpr').innerHTML=(r.arr==='piano'?[['Right hand','Right hand'],['Left hand','Left hand'],['both','Both hands']]:r.arr==='band'?[['Lead','The tune'],['Chords','The chords'],['Bass','The bass line']]:[['Melody','The tune'],['Chords','The chords'],['Left hand','The left hand']]).map(([k,l],i)=>`<button class="tb${i?'':' pri'}" data-pr="${k}">${l}</button>`).join('');
  $('#sgsum').textContent=`${r.bpm} BPM · ${r.key} · ${m}:${String(s).padStart(2,'0')} · ${r.chords} chord changes · ${r.mel} ${r.arr==='piano'?'right-hand':'melody'} notes`+(r.steady?'':' · the tempo follows the player (the recording is lined up with the beat)')+(r.heard?' · heard: '+r.heard:'')+(r.cut?' · only the first 15 minutes':'');
  const bars=Math.ceil(songEnd()/S.sig),rows=[];for(let b=0;b<bars;b++){const a=b*S.sig,e=a+S.sig,here=S.chords.filter(c=>c.t>=a&&c.t<e),last=[...S.chords].reverse().find(c=>c.t<a);
-  const names=here.length?here.map(c=>c.n):last?['%']:['–'];rows.push(`<button class="cs" data-b="${a}" title="Bar ${b+1}"><small>${b+1}</small>${names.map(esc).join(' ')}</button>`)}
+  const names=here.length?here.map(c=>c.n):last?['%']:['–'];const sc=S.secs.find(x=>Math.abs(x.t-a)<1e-6);rows.push(`<button class="cs${sc?' csh':''}" data-b="${a}" title="Bar ${b+1}${sc?' · '+esc(sc.n):''}"><small>${b+1}${sc?' · <b>'+esc(sc.n)+'</b>':''}</small>${names.map(esc).join(' ')}</button>`)}
  $('#sgsheet').innerHTML=rows.join('');sectionOpts($('#sgsec'),S.tracks[0])}
 $('#sgsheet').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;$('#dsong').close();seek(+b.dataset.b);R.x0=Math.max(0,+b.dataset.b-1);drawRoll();if(!T.on)play(false)};
 $('#sgsheet2').onclick=()=>openSheet();$('#sggt').onclick=()=>openGuitar('chords');$('#lpsheet').onclick=()=>openSheet();$('#sgplay').onclick=()=>{$('#dsong').close();seek(0);R.x0=0;play(false)};

@@ -31,7 +31,7 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   Open an MP3, M4A, WAV, FLAC or OGG you have, and Keystage finds the tempo, key, chords and notes,
   then writes it out as a song (Melody, Chords, Left hand), as a piano piece (Right hand and Left
   hand, every note) or as a band: Keystage listens for the instruments, puts the tune and chords on
-  matching ones, adds a bass line and writes down the drums (kick, snare, hi-hats, cymbals, toms), with a chord sheet and an Original track with the recording. If the player's tempo moves (rubato, speeding up, slowing down), Keystage follows the beat and
+  matching ones, adds a bass line and writes down the drums (kick, snare, hi-hats, cymbals, toms), with a chord sheet and an Original track with the recording. Chords are read in full (sevenths, sus, add9, diminished, slash chords like G/B), and the song is split into its sections (Intro, Verse, Chorus, Bridge…), marked on the ruler and on the chord sheet. If the player's tempo moves (rubato, speeding up, slowing down), Keystage follows the beat and
   lines the recording up with it. Practise any part eight bars at a time, with the original playing along at your lesson
   tempo (pitch kept). Everything runs on your PC; nothing is uploaded. Transcription by ear is a
   starting point: it is best on clear recordings and solo piano or guitar.
@@ -75,10 +75,10 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
 
 ## Install
 
-* **Keystage-Setup-1.6.0.exe**: installs for your user only (no admin rights needed), adds
+* **Keystage-Setup-1.7.0.exe**: installs for your user only (no admin rights needed), adds
   Start-menu and desktop shortcuts, and makes `.ksproj` songs open in Keystage when double-clicked.
   Uninstall from *Settings → Apps*. Your songs and settings are kept.
-* **Keystage-1.6.0-portable.exe**: runs without installing. Handy on a USB stick.
+* **Keystage-1.7.0-portable.exe**: runs without installing. Handy on a USB stick.
 
 The app isn't code-signed, so Windows SmartScreen may say "Windows protected your PC".
 Click **More info → Run anyway**. This happens once.
@@ -98,11 +98,11 @@ Needs Node.js 20 or newer.
 ```
 npm install
 npm start          # run from source
-npm run dist       # builds dist\Keystage-Setup-1.6.0.exe and the portable exe
+npm run dist       # builds dist\Keystage-Setup-1.7.0.exe and the portable exe
 ```
 
 The `build/installer.nsi` script is an alternative installer that `makensis` can compile on
-Linux (`cd build && makensis -DVERSION=1.6.0 installer.nsi`) after
+Linux (`cd build && makensis -DVERSION=1.7.0 installer.nsi`) after
 `npx electron-builder --win portable` has produced `dist/win-unpacked`.
 
 ## Project layout
