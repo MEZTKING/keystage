@@ -442,10 +442,10 @@ const audible=tr=>anySolo()?tr.solo:!tr.mute;
 function applyBus(tr){if(A.mix)A.mix.setBus(tr,audible(tr))}
 function applyAll(){S.tracks.forEach(applyBus);S.vox.forEach(applyBus)}
 const DEADV={stop(){return 0},kill(){},end:0,stopped:true};
-function startVoice(tr,n,vel,when){const ctx=A.ctx,b=A.mix.bus(tr.id);let v;try{v=ENG[tr.patch.engine](ctx,b.in,clamp(n,0,127),clamp(vel,.01,1),Math.max(when,ctx.currentTime),tr.patch)}catch(e){console.error(e);return DEADV}
+function startVoice(tr,n,vel,when){if(tr.mo&&!tr.pseudo&&moPort())return moVoice(tr,clamp(n,0,127),clamp(vel,.01,1),when);const ctx=A.ctx,b=A.mix.bus(tr.id);let v;try{v=ENG[tr.patch.engine](ctx,b.in,clamp(n,0,127),clamp(vel,.01,1),Math.max(when,ctx.currentTime),tr.patch)}catch(e){console.error(e);return DEADV}
  const now=ctx.currentTime;A.voices=A.voices.filter(x=>x.end>now);A.voices.push(v);
  const extra=A.voices.length-S.perf.poly;if(extra>0)A.voices.splice(0,extra).forEach(x=>x.kill(now));return v}
-function panic(){if(!A.ctx)return;const now=A.ctx.currentTime;A.voices.forEach(v=>v.kill(now));A.voices=[];held.clear();downN.clear();A.sus.clear();bandHalt();PH.forEach(o=>{o.hold=[]});ARP.notes=[];lit.clear();document.querySelectorAll('#keys .on').forEach(e=>e.classList.remove('on'))}
+function panic(){if(!A.ctx)return;moPanic();const now=A.ctx.currentTime;A.voices.forEach(v=>v.kill(now));A.voices=[];held.clear();downN.clear();A.sus.clear();bandHalt();PH.forEach(o=>{o.hold=[]});ARP.notes=[];lit.clear();document.querySelectorAll('#keys .on').forEach(e=>e.classList.remove('on'))}
 /* ---------- vocals: audio tracks recorded from a microphone ---------- */
 const MAXV=8,VCOL='#ff8fa3',VCLAT=.006;
 const VOXDEF={gain:6,lowcut:110,air:4,comp:.6,rev:.25,dly:.12,pump:0};
@@ -708,7 +708,7 @@ function liveOn(tr,m,vel,lt=m){const now=A.ctx.currentTime,k=tr.id+':'+m,prev=A.
 function release(id){const h=held.get(id);if(!h)return;held.delete(id);downN.delete(id);liveChord();capOff(id);if(LS.on)lsUp(id);
  if(h.arp){h.arp.forEach(m=>light(m,-1));ARP.notes=ARP.notes.filter(x=>x.id!==id)}
  h.list.forEach(o=>{if(o.lt!=null)light(o.lt,-1);if(pedal){const k=o.tr.id+':'+o.n,p=A.sus.get(k);if(p&&p!==o){p.voice.stop(A.ctx.currentTime);recEnd(p)}A.sus.set(k,o);return}o.voice.stop(A.ctx.currentTime);recEnd(o)})}
-function setPedal(on){pedal=on;liveChord();$('#susl').classList.toggle('on',on);if(!on&&A.ctx){const now=A.ctx.currentTime;A.sus.forEach(o=>{o.voice.stop(now);recEnd(o)});A.sus.clear()}}
+function setPedal(on){pedal=on;if(MO.dev){const mc=moLive();if(mc>=0)moSend([0xB0|mc,64,on?127:0])}liveChord();$('#susl').classList.toggle('on',on);if(!on&&A.ctx){const now=A.ctx.currentTime;A.sus.forEach(o=>{o.voice.stop(now);recEnd(o)});A.sus.clear()}}
 /* arpeggiator */
 const ARP={notes:[],seq:0,on:false,next:0,i:0,timer:null};
 function arpStart(){ARP.on=true;ARP.i=0;const now=A.ctx.currentTime,rate=ARPR[S.perf.arpR];ARP.next=now+.01;
@@ -736,10 +736,10 @@ function songEnd(){let e=0;S.tracks.forEach(t=>t.notes.forEach(n=>e=Math.max(e,n
 function play(count){const ctx=audio();if(T.on)return;let st=S.head;
  if(S.loop.on&&(st<S.loop.a-1e-9||st>=S.loop.b)){S.loop.on=false;toast('Loop turned off, because you started outside it')}
  clearTimeout(T.autoT);T.on=true;T.recStart=st;T.pos=count?st-S.sig:st;T.time=ctx.currentTime+.08;T.anchors=[];anchor(T.time,T.pos);T.songEnd=songEnd();T.sched=[];T.wraps=[];T.vfresh=true;
- T.timer=setInterval(tick,25);tick();ui()}
+ moClockStart(T.time,T.pos);T.timer=setInterval(tick,25);tick();ui()}
 function stop(natural){if(!T.on){S.head=S.loop.on?S.loop.a:0;drawRoll();updPos(S.head);return}if(VREC.on)voxFinish();const ctx=A.ctx,now=ctx.currentTime;clearInterval(T.timer);clearTimeout(T.autoT);
  const rn=recNow();applyWraps(rn);const b=beatAt(rn);T.recOpen.forEach(o=>finishRec(o,b));T.recOpen.clear();T.wraps=[];A.sus.forEach(o=>{o.rec=null});
- if(natural!==true)T.sched.forEach(v=>{if(v.end>now)v.kill(now)});T.sched=[];T.on=false;S.tracks.forEach(t=>t.notes.forEach(n=>{if(n._skip)delete n._skip}));
+ moClockStop();if(natural!==true)T.sched.forEach(v=>{if(v.end>now)v.kill(now)});T.sched=[];T.on=false;S.tracks.forEach(t=>t.notes.forEach(n=>{if(n._skip)delete n._skip}));
  if(T.rec){T.rec=false;T.vox=false;pushed=false;}S.head=T.recStart;ui();drawRoll();renderTracks();updPos(S.head);save()}
 function tick(){const ctx=A.ctx,hz=ctx.currentTime+.15;applyWraps(recNow());
  if(S.loop.on&&T.pos>=S.loop.b-1e-9){T.wraps.push({time:T.time,a:S.loop.a,b:T.pos});T.pos=S.loop.a;anchor(T.time,T.pos);T.vfresh=true}
@@ -752,7 +752,7 @@ function tick(){const ctx=A.ctx,hz=ctx.currentTime+.15;applyWraps(recNow());
 function schedule(a,b){const s=spb();
  for(let k=Math.ceil(a-1e-9);k<b;k++){if(S.metro||(T.rec&&k<T.recStart)){const bt=((k%S.sig)+S.sig)%S.sig;click(T.time+(k-a)*s,MET.acc&&bt===0?2:1);if(S.metro&&MET.sub>1&&!(T.rec&&k<T.recStart))for(let j=1;j<MET.sub;j++)click(T.time+(k+j/MET.sub-a)*s,0)}}
  if(A.mix.pumps())for(let k=Math.ceil(a-1e-9);k<b;k++)A.mix.duck(T.time+(k-a)*s,s);
- voxSched(a,b,s);
+ voxSched(a,b,s);moClock(a,b,T.time,s);
  /* replace mode: the old notes of the track being recorded go as the playhead passes them */
  if(T.rec&&!T.vox&&S.perf.recm==='replace'&&T.recNew){const tr=cur(),lo=Math.max(a,T.recStart);if(tr&&!tr.pseudo&&b>lo){const keep=tr.notes.filter(n=>!(n.t>=lo-1e-6&&n.t<b&&!T.recNew.has(n)));if(keep.length!==tr.notes.length){if(!pushed){pushUndo();pushed=true}tr.notes=keep;R.sel.clear();drawRoll()}}}
  S.tracks.forEach(tr=>{if(!audible(tr))return;for(const n of tr.notes)if(n.t>=a&&n.t<b){if(n._skip){delete n._skip;continue}const w=T.time+(n.t-a)*s,v=startVoice(tr,n.n,n.v,w);v.stop(w+n.d*s);T.sched.push(v)}})}
@@ -803,7 +803,7 @@ function cleanPatch(p){const o=sanitize(p,SND,BASE);o.engine=isObj(p)&&typeof p.
 function cleanNotes(list,budget){const out=[];if(!Array.isArray(list))return out;for(const n of list){if(out.length>=budget)break;if(!isObj(n))continue;const t=nf(n.t,NaN,0,MAXB),p=nf(n.n,NaN,0,127);if(!isFinite(t)||!isFinite(p))continue;out.push({t,n:Math.round(p),v:nf(n.v,.8,.01,1),d:nf(n.d,.25,1/64,MAXB)})}return out}
 function load(o){try{if(!isObj(o)||!Array.isArray(o.tracks))return false;let left=MAXN;
  const tracks=o.tracks.filter(isObj).slice(0,MAXTR).map(t=>{const notes=cleanNotes(t.notes,left);left-=notes.length;
-  return{id:uid++,name:String(t.name??'Track').slice(0,40),color:/^#[0-9a-f]{6}$/i.test(t.color)?t.color:COLORS[0],patch:cleanPatch(t.patch),notes,vol:nf(t.vol,.85,0,1.25),mute:t.mute===true,solo:t.solo===true,eql:nf(t.eql,0,-15,15),eqm:nf(t.eqm,0,-15,15),eqh:nf(t.eqh,0,-15,15)}});
+  return{id:uid++,name:String(t.name??'Track').slice(0,40),color:/^#[0-9a-f]{6}$/i.test(t.color)?t.color:COLORS[0],patch:cleanPatch(t.patch),notes,vol:nf(t.vol,.85,0,1.25),mute:t.mute===true,solo:t.solo===true,eql:nf(t.eql,0,-15,15),eqm:nf(t.eqm,0,-15,15),eqh:nf(t.eqh,0,-15,15),...(Number.isInteger(t.mo)&&t.mo>=1&&t.mo<=16?{mo:t.mo}:{})}});
  if(!tracks.length)return false;
  const vox=Array.isArray(o.vox)?o.vox.filter(isObj).slice(0,MAXV).map(v=>({id:uid++,name:String(v.name??'Vocal').slice(0,40),color:/^#[0-9a-f]{6}$/i.test(v.color)?v.color:VCOL,
   patch:cleanVox(v.patch),vol:nf(v.vol,.9,0,1.25),mute:v.mute===true,solo:v.solo===true,clips:cleanClips(v.clips)})):[];
@@ -944,13 +944,37 @@ const WH={bend:0,mod:0,lfo:null,dep:null,vs:new Set()};
 function wheelNodes(){const ctx=A.ctx;if(!WH.lfo||WH.lfo.context!==ctx){WH.lfo=ctx.createOscillator();WH.lfo.frequency.value=5.6;WH.dep=ctx.createGain();WH.dep.gain.value=WH.mod*45;WH.lfo.connect(WH.dep);WH.lfo.start();WH.vs.clear()}}
 const wheelSrcs=v=>(v.srcs||[]).filter(x=>x.detune&&!x.__lfo);
 function wheelOn(v){if(!A.ctx||!v||v===DEADV)return;wheelNodes();const now=A.ctx.currentTime,c=WH.bend/8192*100*S.perf.bendr;for(const x of wheelSrcs(v)){x.__d0=x.detune.value;if(c)x.detune.setValueAtTime(x.__d0+c,now);WH.dep.connect(x.detune)}WH.vs.add(v);if(WH.vs.size>200){const t=A.ctx.currentTime;for(const o of WH.vs)if(o.end<=t)WH.vs.delete(o)}}
-function setBend(b){WH.bend=b;if(!A.ctx)return;const now=A.ctx.currentTime,c=b/8192*100*S.perf.bendr;for(const v of WH.vs){if(v.end<=now){WH.vs.delete(v);continue}for(const x of wheelSrcs(v))if(x.__d0!=null)x.detune.setTargetAtTime(x.__d0+c,now,.008)}}
-function setMod(m){WH.mod=m;if(!A.ctx)return;wheelNodes();WH.dep.gain.setTargetAtTime(m*45,A.ctx.currentTime,.03)}
+function setBend(b){WH.bend=b;{const mc=moLive(),v=clamp(b+8192,0,16383);if(mc>=0)moSend([0xE0|mc,v&127,v>>7])}if(!A.ctx)return;const now=A.ctx.currentTime,c=b/8192*100*S.perf.bendr;for(const v of WH.vs){if(v.end<=now){WH.vs.delete(v);continue}for(const x of wheelSrcs(v))if(x.__d0!=null)x.detune.setTargetAtTime(x.__d0+c,now,.008)}}
+function setMod(m){WH.mod=m;{const mc=moLive();if(mc>=0)moSend([0xB0|mc,1,Math.round(clamp(m,0,1)*127)])}if(!A.ctx)return;wheelNodes();WH.dep.gain.setTargetAtTime(m*45,A.ctx.currentTime,.03)}
+/* ---------- MIDI output: a track can play an external synth or drum machine, and the transport can send MIDI clock ---------- */
+const MOK='keystage-midiout',MO={dev:'',clock:false,used:new Set()};try{const v=JSON.parse(localStorage.getItem(MOK)||'{}');if(isObj(v)){MO.dev=typeof v.dev==='string'?v.dev.slice(0,200):'';MO.clock=v.clock===true}}catch{}
+function moSave(){try{localStorage.setItem(MOK,JSON.stringify({dev:MO.dev,clock:MO.clock}))}catch{}}
+function moPort(){if(!MIDIACC||!MO.dev)return null;let p=null;MIDIACC.outputs.forEach(o=>{if(o.id===MO.dev&&o.state!=='disconnected')p=o});return p}
+/* audio is heard after the output latency, an external synth at once: delay MIDI by the same amount so both line up */
+function moSend(d,t){const p=moPort();if(!p)return;try{if(t==null)p.send(d);else{const c=A.ctx,lat=Math.min(.25,(c.outputLatency||0)+(c.baseLatency||0));p.send(d,performance.now()+Math.max(0,(t-c.currentTime+lat)*1000))}}catch(e){console.error(e)}}
+function moVoice(tr,n,vel,when){const ch=(tr.mo-1)&15,t0=Math.max(when,A.ctx.currentTime);MO.used.add(ch);moSend([0x90|ch,n,clamp(Math.round(vel*127),1,127)],t0);let off=false;
+ const v={end:t0+600,stopped:false,mo:ch,stop(t){if(off)return v.end;off=true;v.end=Math.max(t??A.ctx.currentTime,t0+.002);moSend([0x80|ch,n,0],v.end);return v.end},
+  kill(){const now=A.ctx.currentTime;moSend([0x80|ch,n,0],Math.max(now,t0+.002));off=true;v.end=now}};return v}
+function moPanic(){const p=moPort();if(!p)return;MO.used.forEach(ch=>{moSend([0xB0|ch,123,0]);moSend([0xB0|ch,64,0]);moSend([0xE0|ch,0,64])})}
+function moLive(){const t=cur();return t&&!t.pseudo&&t.mo&&moPort()?(t.mo-1)&15:-1}
+function moClockStart(at,b){if(!MO.clock||!moPort())return;const spp=Math.max(0,Math.round(b*4));moSend([0xF2,spp&127,(spp>>7)&127],at);moSend([spp?0xFB:0xFA],at)}
+function moClock(a,b,t,s){if(!MO.clock||!moPort())return;for(let k=Math.ceil(a*24-1e-6);k<b*24-1e-6;k++)moSend([0xF8],t+(k/24-a)*s)}
+function moClockStop(){if(MO.clock)moSend([0xFC])}
+function openMO(i){const d=$('#dmo'),t=S.tracks[i]??cur();d.dataset.i=S.tracks.indexOf(t);const sel=$('#modev');sel.innerHTML='<option value="">None</option>';let found=false;
+ if(MIDIACC)MIDIACC.outputs.forEach(o=>{const op=document.createElement('option');op.value=o.id;op.textContent=(o.manufacturer?o.manufacturer+' ':'')+o.name;sel.appendChild(op);if(o.id===MO.dev)found=true});
+ sel.value=found?MO.dev:'';$('#monone').hidden=!!(MIDIACC&&MIDIACC.outputs.size);$('#mock').checked=MO.clock;
+ const ch=$('#moch');ch.innerHTML='<option value="0">Keystage sound (no MIDI)</option>'+Array.from({length:16},(_,k)=>`<option value="${k+1}">MIDI channel ${k+1}${k===9?' (drums)':''}</option>`).join('');ch.value=t&&t.mo?t.mo:0;
+ $('#motr').textContent=t?'Track “'+t.name+'”':'';$('#motrow').hidden=!t;d.showModal()}
+$('#modev').onchange=e=>{moPanic();MO.dev=e.target.value;moSave();renderTracks()};
+$('#mock').onchange=e=>{MO.clock=e.target.checked;moSave()};
+$('#moch').onchange=e=>{const t=S.tracks[+$('#dmo').dataset.i];if(!t)return;pushUndo();moPanic();const v=+e.target.value;if(v)t.mo=v;else delete t.mo;if(v&&!MO.dev)toast('Choose a MIDI device too');renderTracks();save()};
+$('#motest').onclick=()=>{const t=S.tracks[+$('#dmo').dataset.i];audio();if(!moPort())return toast('Choose a MIDI device first');const ch=t&&t.mo?(t.mo-1)&15:0,n=ch===9?38:60;moSend([0x90|ch,n,100]);moSend([0x80|ch,n,0],A.ctx.currentTime+.4)};
+$('#amob').onclick=()=>{$('#da').close();openMO(S.sel)};
 if(navigator.requestMIDIAccess)navigator.requestMIDIAccess().then(acc=>{MIDIACC=acc;const hook=()=>{let n=0;acc.inputs.forEach(i=>{i.onmidimessage=onMidi;n++});$('#midis').textContent=n?'MIDI: '+n+' input'+(n>1?'s':'')+' connected':'MIDI: no device';midiList()};hook();acc.onstatechange=hook}).catch(()=>{$('#midis').textContent='MIDI: unavailable on this PC';midiList()});
 else $('#midis').textContent='MIDI: not supported on this PC';
 
 /* ---------- tracks ---------- */
-function renderTracks(){const box=$('#trks');box.innerHTML=S.tracks.map((t,i)=>`<div class="trk${i===S.sel&&S.vsel<0?' sel':''}" data-i="${i}"><i style="background:${t.color}"></i><input class="tn" value="${esc(t.name)}" aria-label="Track name"><small>${esc(t.patch.name)} · ${t.notes.length} notes</small><div class="tc"><button class="m${t.mute?' on':''}" title="Mute" aria-pressed="${t.mute}">M</button><button class="s${t.solo?' on':''}" title="Solo" aria-pressed="${t.solo}">S</button><button class="more" title="More: duplicate, move, colour, delete (or right-click the track)" aria-label="Track options" aria-haspopup="menu">⋯</button></div><input type="range" class="tv" min="0" max="1.25" step="0.01" value="${esc(t.vol)}" aria-label="Track volume"></div>`).join('')+voxRows();
+function renderTracks(){const box=$('#trks');box.innerHTML=S.tracks.map((t,i)=>`<div class="trk${i===S.sel&&S.vsel<0?' sel':''}" data-i="${i}"><i style="background:${t.color}"></i><input class="tn" value="${esc(t.name)}" aria-label="Track name"><small>${t.mo&&MO.dev?'MIDI ch '+t.mo:esc(t.patch.name)} · ${t.notes.length} notes</small><div class="tc"><button class="m${t.mute?' on':''}" title="Mute" aria-pressed="${t.mute}">M</button><button class="s${t.solo?' on':''}" title="Solo" aria-pressed="${t.solo}">S</button><button class="more" title="More: duplicate, move, colour, delete (or right-click the track)" aria-label="Track options" aria-haspopup="menu">⋯</button></div><input type="range" class="tv" min="0" max="1.25" step="0.01" value="${esc(t.vol)}" aria-label="Track volume"></div>`).join('')+voxRows();
  $('#kbtr').textContent=cur()?cur().name:'';}
 $('#trks').addEventListener('click',e=>{const row=e.target.closest('.trk');if(!row)return;if(row.dataset.v!=null)return voxRowClick(e,row);const i=+row.dataset.i,t=S.tracks[i];
  if(e.target.matches('.m')){pushUndo();t.mute=!t.mute;applyAll();renderTracks();save();return}
@@ -962,7 +986,7 @@ $('#trks').addEventListener('keydown',e=>{if(e.target.matches('.tn')&&(e.key==='
 function deleteTrack(i){if(S.tracks.length===1)return toast('A song needs at least one track');pushUndo();S.tracks.splice(i,1);S.sel=clamp(S.sel>=i?S.sel-1:S.sel,0,S.tracks.length-1);R.sel.clear();renderAll();keyLabels(false);save();toast('Track deleted',true)}
 const tmenu=document.createElement('div');tmenu.className='menu';tmenu.hidden=true;tmenu.setAttribute('role','menu');document.body.appendChild(tmenu);
 function openTMenu(i,x,y){tmenu.dataset.i=i;delete tmenu.dataset.v;delete tmenu.dataset.r;const t=S.tracks[i];
- tmenu.innerHTML=`<button role="menuitem" data-a="dup">Duplicate track</button><button role="menuitem" data-a="up"${i?'':' disabled'}>Move up</button><button role="menuitem" data-a="down"${i<S.tracks.length-1?'':' disabled'}>Move down</button><div class="sw" aria-label="Colour">${COLORS.map(c=>`<button role="menuitem" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"${c===t.color?' class="on"':''}></button>`).join('')}</div><button role="menuitem" data-a="del">Delete track</button>`;
+ tmenu.innerHTML=`<button role="menuitem" data-a="dup">Duplicate track</button><button role="menuitem" data-a="up"${i?'':' disabled'}>Move up</button><button role="menuitem" data-a="down"${i<S.tracks.length-1?'':' disabled'}>Move down</button><div class="sw" aria-label="Colour">${COLORS.map(c=>`<button role="menuitem" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"${c===t.color?' class="on"':''}></button>`).join('')}</div><button role="menuitem" data-a="mo">MIDI output…</button><button role="menuitem" data-a="del">Delete track</button>`;
  tmenu.hidden=false;const r=tmenu.getBoundingClientRect();tmenu.style.left=Math.max(4,Math.min(x,innerWidth-r.width-8))+'px';tmenu.style.top=Math.max(4,Math.min(y,innerHeight-r.height-8))+'px';tmenu.querySelector('button:not([disabled])').focus()}
 $('#trks').addEventListener('contextmenu',e=>{const row=e.target.closest('.trk');if(!row||e.target.matches('input.tn'))return;e.preventDefault();row.dataset.v!=null?openVMenu(+row.dataset.v,e.clientX,e.clientY):openTMenu(+row.dataset.i,e.clientX,e.clientY)});
 tmenu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(tmenu.dataset.r!=null){tmenu.hidden=true;if(b.dataset.a==='sec'){const bs=+tmenu.dataset.bs,si=secAt(bs);return openSecDlg(bs,si>=0&&Math.abs(S.secs[si].t-bs)<1e-6?si:-1)}return({ins:insertBar,dup:dupBars,del:delBars})[b.dataset.a]?.()}if(tmenu.dataset.v!=null)return voxMenu(b);const i=+tmenu.dataset.i,t=S.tracks[i];tmenu.hidden=true;if(!t)return;
@@ -970,6 +994,7 @@ tmenu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.d
  const a=b.dataset.a;
  if(a==='dup'){if(S.tracks.length>=MAXTR)return toast('A song can have up to '+MAXTR+' tracks');pushUndo();const c=structuredClone(t);c.id=uid++;c.name=(t.name+' copy').slice(0,40);c.solo=false;S.tracks.splice(i+1,0,c);S.sel=i+1;applyBus(c);R.sel.clear();renderAll();save();toast('Track duplicated')}
  else if(a==='up'||a==='down'){const j=a==='up'?i-1:i+1;pushUndo();[S.tracks[i],S.tracks[j]]=[S.tracks[j],S.tracks[i]];if(S.sel===i)S.sel=j;else if(S.sel===j)S.sel=i;renderTracks();save()}
+ else if(a==='mo')openMO(i);
  else if(a==='del')deleteTrack(i)});
 tmenu.addEventListener('keydown',e=>{const bs=[...tmenu.querySelectorAll('button:not([disabled])')],k=bs.indexOf(document.activeElement);
  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();bs[(k+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length].focus()}else if(e.key==='Escape'){e.stopPropagation();tmenu.hidden=true}});
@@ -2736,7 +2761,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
  play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),loop:()=>$('#loop').click(),panic,
- audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),insertbar:insertBar,dupbars:dupBars,delbars:delBars,capture:()=>capture(),beat:()=>openBeat(),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
+ audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),insertbar:insertBar,dupbars:dupBars,delbars:delBars,capture:()=>capture(),beat:()=>openBeat(),midiout:()=>openMO(S.sel),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});

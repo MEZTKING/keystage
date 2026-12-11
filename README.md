@@ -63,6 +63,9 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
 * **Change key**: Track → Move song up or down a semitone moves every note, chord and recording
   (pitch shifted, length kept). Pitch bend and modulation wheels work on a MIDI keyboard, and
   any knob can follow a knob or slider on it: right-click the knob, then move the control.
+* **MIDI output**: any track can play an external synth or drum machine on its own MIDI channel
+  (track menu → MIDI output…), live and in the song, and Keystage can send MIDI clock so hardware
+  follows its tempo.
 * **Practise smarter**: the speed trainer raises the tempo a little after each clean run, and Learn
   shows how long you practised today and this week and your daily streak.
 * **Club music**: House, Deep House and UK Garage in Compose and in the backing band, club sounds

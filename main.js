@@ -297,6 +297,7 @@ function buildMenu() {
     ] },
     { label: '&Audio', submenu: [
       item('Audio and MIDI settings…', 'audio', 'CmdOrCtrl+,'),
+      item('MIDI output and clock…', 'midiout'),
       item('Connect a phone…', 'phone'),
       item('All sound off', 'panic')
     ] },
