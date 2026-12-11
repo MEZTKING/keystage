@@ -635,7 +635,14 @@ function light(n,d){const c=(lit.get(n)||0)+d;if(c>0)lit.set(n,c);else lit.delet
 function scaleSet(){const sc=SCALES[S.perf.scale];if(!sc)return null;const r=NAMES.indexOf(S.perf.root);return new Set(sc.map(x=>(x+r)%12))}
 function expand(n){const ss=scaleSet();if(ss&&S.perf.snap==='on'){let k=0;while(!ss.has(((n-k)%12+12)%12)&&k<12)k++;n-=k}
  return CHORDS[S.perf.chord].map(x=>n+x).filter(x=>x>=0&&x<=127)}
-function press(id,n,vel,raw){audio();if(held.has(id))return;PS.last=Date.now();if(!raw)n+=S.perf.trans;const tr=cur();if(!tr)return;if(LS.on)lsDown(id,n);
+/* name the chord under your fingers: exact shapes first, then the same shape with its fifth left out; the lowest note decides between equal answers */
+const CHT=[['',[0,4,7]],['m',[0,3,7]],['dim',[0,3,6]],['aug',[0,4,8]],['sus2',[0,2,7]],['sus4',[0,5,7]],['7',[0,4,7,10]],['maj7',[0,4,7,11]],['m7',[0,3,7,10]],['m7♭5',[0,3,6,10]],['dim7',[0,3,6,9]],['mMaj7',[0,3,7,11]],['6',[0,4,7,9]],['m6',[0,3,7,9]],['7sus4',[0,5,7,10]],['add9',[0,2,4,7]],['madd9',[0,2,3,7]],['9',[0,2,4,7,10]],['maj9',[0,2,4,7,11]],['m9',[0,2,3,7,10]],['6/9',[0,2,4,7,9]],['11',[0,2,4,5,7,10]],['13',[0,4,7,9,10]],['7♯9',[0,3,4,7,10]],['7♭9',[0,1,4,7,10]],['5',[0,7]]];
+function chordFromNotes(ns){if(!ns.length)return'';const lo=Math.min(...ns),pcs=[...new Set(ns.map(n=>n%12))];if(pcs.length===1)return FLATS[lo%12];
+ const key=a=>a.slice().sort((x,y)=>x-y).join(),bass=lo%12;let best=null;
+ for(const pass of[0,1])for(const r of pcs){const iv=key(pcs.map(p=>(p-r+12)%12));for(const[q,t]of CHT){const tt=pass?t.filter(x=>x!==7):t;if(pass&&(tt.length===t.length||tt.length<3))continue;if(key(tt)!==iv)continue;const sc=(r===bass?2:0)-pass*3-t.length*.01;if(!best||sc>best.sc)best={sc,r,q}}}
+ if(!best)return'';return FLATS[best.r]+best.q+(best.r===bass?'':'/'+FLATS[bass])}
+let lchT=0;function liveChord(){cancelAnimationFrame(lchT);lchT=requestAnimationFrame(()=>{const ns=[];downN.forEach(d=>ns.push(...d.n));if(pedal)A.sus.forEach(o=>ns.push(o.n));$('#lchord').textContent=chordFromNotes(ns)})}
+function press(id,n,vel,raw){audio();if(held.has(id))return;liveChord();PS.last=Date.now();if(!raw)n+=S.perf.trans;const tr=cur();if(!tr)return;if(LS.on)lsDown(id,n);
  const sm=S.perf.split,o2=12*S.perf.sp2o;
  if(sm==='split'&&n<splitAt()){held.set(id,{list:[liveOn(L2(),clamp(n+o2,0,127),vel,n)]});downN.set(id,{n:[n],left:true});bandHear();return}
  const notes=expand(n);downN.set(id,{n:notes,left:false});const lay=sm==='layer'?notes.map(m=>liveOn(L2(),clamp(m+o2,0,127),vel,null)):[];
@@ -644,10 +651,10 @@ function press(id,n,vel,raw){audio();if(held.has(id))return;PS.last=Date.now();i
 /* lt: the key to light (null for none); a sound-only part records into its own track */
 function liveOn(tr,m,vel,lt=m){const now=A.ctx.currentTime,k=tr.id+':'+m,prev=A.sus.get(k);if(prev){prev.voice.stop(now);recEnd(prev);A.sus.delete(k)}
  const voice=startVoice(tr,m,vel,now);wheelOn(voice);if(lt!=null)light(lt,1);const rt=tr.pseudo?(T.on&&T.rec?tr.recTrack():null):tr;return{tr,n:m,lt,voice,rec:rt?recBegin(rt,m,vel):null}}
-function release(id){const h=held.get(id);if(!h)return;held.delete(id);downN.delete(id);if(LS.on)lsUp(id);
+function release(id){const h=held.get(id);if(!h)return;held.delete(id);downN.delete(id);liveChord();if(LS.on)lsUp(id);
  if(h.arp){h.arp.forEach(m=>light(m,-1));ARP.notes=ARP.notes.filter(x=>x.id!==id)}
  h.list.forEach(o=>{if(o.lt!=null)light(o.lt,-1);if(pedal){const k=o.tr.id+':'+o.n,p=A.sus.get(k);if(p&&p!==o){p.voice.stop(A.ctx.currentTime);recEnd(p)}A.sus.set(k,o);return}o.voice.stop(A.ctx.currentTime);recEnd(o)})}
-function setPedal(on){pedal=on;$('#susl').classList.toggle('on',on);if(!on&&A.ctx){const now=A.ctx.currentTime;A.sus.forEach(o=>{o.voice.stop(now);recEnd(o)});A.sus.clear()}}
+function setPedal(on){pedal=on;liveChord();$('#susl').classList.toggle('on',on);if(!on&&A.ctx){const now=A.ctx.currentTime;A.sus.forEach(o=>{o.voice.stop(now);recEnd(o)});A.sus.clear()}}
 /* arpeggiator */
 const ARP={notes:[],seq:0,on:false,next:0,i:0,timer:null};
 function arpStart(){ARP.on=true;ARP.i=0;const now=A.ctx.currentTime,rate=ARPR[S.perf.arpR];ARP.next=now+.01;

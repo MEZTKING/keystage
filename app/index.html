@@ -233,6 +233,7 @@ dialog.sheetd{width:1100px;max-width:96vw}
 .lprog{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mu)}
 .lprog .bar{flex:1;height:8px;border-radius:4px;background:#0d0e12;border:1px solid var(--ln);overflow:hidden}
 .lprog .bar i{display:block;height:100%;background:#57d38c}
+.lchord{min-width:5.5em;font-weight:700;color:var(--acc,#7fd1ff);font-size:15px;letter-spacing:.02em}
 .lprog .lpt{white-space:nowrap;font-size:13px}
 #sgwork .lprog{margin:6px 0 10px}#sgbar{width:0;transition:width .2s}
 .sgsum{font-size:16px;font-weight:600;margin:0 0 10px}
@@ -333,6 +334,7 @@ body.stage .kb{flex:1 1 auto}
     <span><span class="led" id="susl"></span>Sustain <kbd>Space</kbd></span>
     <span id="modes"></span>
     <span id="midis">MIDI: checking</span>
+    <span class="lchord" id="lchord" title="The chord you are holding" aria-live="polite"></span>
     <span class="sp"></span>
     <label class="st mv" title="Master volume. Double-click to reset. Also on the Effects tab.">Master <input type="range" id="mvol" min="0" max="1.5" step="0.01" aria-label="Master volume"><b id="mvolv"></b></label>
     <span>Playing <b id="kbtr">Grand Piano</b></span>
