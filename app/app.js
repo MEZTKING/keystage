@@ -456,7 +456,7 @@ const cleanVox=p=>({...sanitize(p,VOXS,VOXDEF),cho:0,name:'Vocal'});
 const mkVox=name=>({id:uid++,name,color:VCOL,patch:cleanVox(VOXDEF),vol:.9,mute:false,solo:false,clips:[]});
 const BID=/^[a-z0-9]{1,40}$/i;
 function cleanClips(list){const out=[];if(!Array.isArray(list))return out;for(const c of list){if(out.length>=500)break;if(!isObj(c)||typeof c.b!=='string'||!BID.test(c.b))continue;
- const t=nf(c.t,NaN,0,MAXB),l=nf(c.l,NaN,.01,36000);if(!isFinite(t)||!isFinite(l))continue;const o={t,b:c.b,o:nf(c.o,0,0,36000),l};if(typeof c.b0==='string'&&BID.test(c.b0)&&c.ps){o.b0=c.b0;o.ps=Math.round(nf(c.ps,0,-12,12))}out.push(o)}return out}
+ const t=nf(c.t,NaN,0,MAXB),l=nf(c.l,NaN,.01,36000);if(!isFinite(t)||!isFinite(l))continue;const o={t,b:c.b,o:nf(c.o,0,0,36000),l};if(c.g!=null&&c.g!==1)o.g=nf(c.g,1,0,2);if(c.fi>0)o.fi=nf(c.fi,0,0,60);if(c.fo>0)o.fo=nf(c.fo,0,0,60);if(typeof c.b0==='string'&&BID.test(c.b0)&&c.ps){o.b0=c.b0;o.ps=Math.round(nf(c.ps,0,-12,12))}out.push(o)}return out}
 /* recorded audio lives here, outside the undo history: clips point at it by id */
 const BLOBS=new Map(),SH={on:false,bar:-2},FN={on:false,b:0,vis:0};
 function addBlob(id,sr,d){const n=Math.ceil(d.length/256),pk=new Float32Array(n);for(let i=0;i<n;i++){let m=0;const e=Math.min(d.length,(i+1)*256);for(let j=i*256;j<e;j++){const a=Math.abs(d[j]);if(a>m)m=a}pk[i]=m}
@@ -489,7 +489,9 @@ function voxStart(ctx,inp,c,when,off,dur){const bl=BLOBS.get(c.b);if(!bl)return 
  if(when<now){const k=now-when;off+=k;dur-=k;when=now}if(dur<=.01)return null;
  if(!bl.ab){bl.ab=new AudioBuffer({length:bl.d.length,numberOfChannels:1,sampleRate:bl.sr});bl.ab.copyToChannel(bl.d,0)}
  const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=bl.ab;src.connect(g);g.connect(inp);const f=Math.min(.005,dur/4),end=when+dur;
- g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(1,when+f);g.gain.setValueAtTime(1,end-f);g.gain.linearRampToValueAtTime(0,end);src.start(when,c.o+off,dur+.01);
+ /* the take's volume and fades, in seconds from the start of the clip; a few ms of ramp at each end avoid clicks */
+ const G=c.g??1,fi=c.fi||0,fo=c.fo||0,env=p=>G*(fi>0?Math.min(1,p/fi):1)*(fo>0?Math.min(1,Math.max(0,c.l-p)/fo):1),p0=off+f,p1=off+dur-f,pts=[p0];if(fi>p0&&fi<p1)pts.push(fi);if(fo>0&&c.l-fo>p0&&c.l-fo<p1)pts.push(c.l-fo);pts.push(p1);pts.sort((a,b)=>a-b);
+ g.gain.setValueAtTime(0,when);for(const p of pts)g.gain.linearRampToValueAtTime(env(p),when+(p-off));g.gain.linearRampToValueAtTime(0,end);src.start(when,c.o+off,dur+.01);
  return{end,stop(){},kill(t){if(t>=end)return;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.01);try{src.stop(t+.02)}catch{}}}}
 function voxSched(a,b,s){const fresh=T.vfresh;T.vfresh=false;if(!S.vox.length)return;
  S.vox.forEach(tr=>{if(!audible(tr)||(VREC.on&&VREC.tr===tr.id))return;let inp=null;
@@ -589,7 +591,12 @@ function voxRack(){const v=S.vox[S.vsel];$('#rtitle').textContent=v.name;$('#rsu
  const dv=$('#vdev');navigator.mediaDevices?.enumerateDevices?.().then(ds=>{ds.filter(d=>d.kind==='audioinput'&&d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications').forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Microphone '+(i+1);dv.appendChild(o)});dv.value=AUD.mic||'';if(dv.value!==(AUD.mic||''))dv.value=''}).catch(()=>{});
  dv.onchange=async()=>{AUD.mic=dv.value;saveAud();dv.blur();if(MIC.stream&&!VREC.on){micClose();await micOpen()}};
  $('#vmic').onclick=e=>{e.currentTarget.blur();if(MIC.stream){if(VREC.on)return toast('Stop recording first');micClose()}else micOpen()};
+  voxClipUI();
  $('#vmon').onclick=async e=>{e.currentTarget.blur();MIC.mon=!MIC.mon;if(MIC.mon&&!MIC.stream)await micOpen();micRoute();voxUI();if(MIC.mon)toast('You will hear yourself with the vocal effects. Use headphones.')};voxUI()}
+/* volume and fades of the selected take, under the vocal chain */
+function voxClipUI(){const old=$('#vclipg');if(old)old.remove();if(S.tab!=='sound'||!(S.vsel>=0)||!R.vc||!S.vox[S.vsel]?.clips.includes(R.vc))return;const c=R.vc,box=$('#groups');if(!box)return;
+ const g=document.createElement('div');g.className='grp';g.id='vclipg';g.innerHTML='<h3>Selected take</h3><div class="kn"></div>';const kn=g.lastChild,on=()=>{drawRoll();save()};
+ [['g','Take volume',0,2,1,{u:'%'}],['fi','Fade in',0,Math.min(20,c.l/2),0,{u:'s',st:.01}],['fo','Fade out',0,Math.min(20,c.l/2),0,{u:'s',st:.01}]].forEach(it=>kn.appendChild(knob(it,c,on,true)));box.prepend(g)}
 function voxUI(){const m=$('#vmic'),h=$('#vmon');if(m){m.textContent=MIC.stream?'Mic on':'Mic off';m.classList.toggle('on',!!MIC.stream)}if(h){h.textContent='Hear myself';h.classList.toggle('on',MIC.mon);h.setAttribute('aria-pressed',MIC.mon)}}
 const vbuf=new Float32Array(1024);let vpk=0;
 function voxMeter(){const c=$('#vmeter');if(!c)return;MIC.an.getFloatTimeDomainData(vbuf);let m=0;for(let i=0;i<vbuf.length;i++)m=Math.max(m,Math.abs(vbuf[i]));vpk=Math.max(m,vpk*.9);
@@ -608,7 +615,8 @@ function drawVox(W,H){const L=voxLanes(H),s=spb(),b1=bOf(W);
    g.globalAlpha=j===S.vsel?.26:.14;g.fillStyle=v.color;g.fillRect(x0,y+3,x1-x0,L-7);g.globalAlpha=1;g.strokeStyle=on?'#fff':v.color;g.lineWidth=on?1.5:1;g.strokeRect(x0+.5,y+3.5,x1-x0-1,L-8);g.lineWidth=1;
    const bl=BLOBS.get(c.b);if(!bl){g.fillStyle='#a3a6b0';g.fillText('Audio not found',Math.max(x0,KW)+6,mid);return}
    const pps=bl.sr/256,xa=Math.max(Math.floor(x0),KW),xb=Math.min(Math.ceil(x1),W);g.fillStyle=v.color;
-   for(let x=xa;x<xb;x++){const i0=Math.max(0,Math.floor((c.o+(bOf(x)-c.t)*s)*pps)),i1=Math.min(bl.pk.length,Math.max(i0+1,Math.ceil((c.o+(bOf(x+1)-c.t)*s)*pps)));let m=0;for(let i=i0;i<i1;i++)if(bl.pk[i]>m)m=bl.pk[i];const h=Math.max(.5,Math.min(1,m*1.4)*amp);g.fillRect(x,mid-h,1,h*2)}});
+   for(let x=xa;x<xb;x++){const i0=Math.max(0,Math.floor((c.o+(bOf(x)-c.t)*s)*pps)),i1=Math.min(bl.pk.length,Math.max(i0+1,Math.ceil((c.o+(bOf(x+1)-c.t)*s)*pps)));let m=0;for(let i=i0;i<i1;i++)if(bl.pk[i]>m)m=bl.pk[i];const h=Math.max(.5,Math.min(1,m*1.4)*amp);g.fillRect(x,mid-h,1,h*2)}
+   if(c.fi>0||c.fo>0||(c.g??1)!==1){g.strokeStyle='#fff';g.globalAlpha=.75;g.beginPath();const yb=y+L-5,yt=y+4;if(c.fi>0){g.moveTo(x0,yb);g.lineTo(xOf(c.t+c.fi/s),yt)}if(c.fo>0){g.moveTo(xOf(c.t+(c.l-c.fo)/s),yt);g.lineTo(x1,yb)}g.stroke();g.globalAlpha=1;if((c.g??1)!==1&&x1-x0>60){g.fillStyle='#fff';g.fillText(Math.round((c.g??1)*100)+'%',Math.max(x0,KW)+6,y+14)}}});
   if(VREC.on&&VREC.tr===v.id&&T.on&&A.ctx){const nb=beatAt(A.ctx.currentTime);if(nb>VREC.start){const x0=Math.max(KW,xOf(VREC.start));g.fillStyle='rgba(255,90,54,.28)';g.fillRect(x0,y+3,xOf(nb)-x0,L-7);g.fillStyle='#ff5a36';g.fillText('● Recording',x0+6,y+14)}}
   else if(j===S.vsel&&!v.clips.length){g.fillStyle='#7d808a';g.fillText('Press Shift+Enter (Record) and sing. Takes appear here.',KW+14,mid)}});
  g.fillStyle='#0f1014';g.fillRect(0,0,W,RH);if(S.loop.on){g.fillStyle='rgba(138,180,255,.5)';g.fillRect(xOf(S.loop.a),RH-7,(S.loop.b-S.loop.a)*R.ppb,7)}
@@ -619,10 +627,10 @@ function drawVox(W,H){const L=voxLanes(H),s=spb(),b1=bOf(W);
  const ph=T.on&&A.ctx?beatAt(A.ctx.currentTime):S.head;if(ph>=0){const x=xOf(ph);if(x>=KW){g.fillStyle='#ff5a36';g.fillRect(Math.round(x),0,2,H)}}}
 function voxDown(e,x,y){const L=voxLanes(rollH),j=Math.floor((y-RH)/L),v=S.vox[j];if(!v)return;if(j!==S.vsel)voxSelect(j);if(x<KW)return;
  const s=spb(),b=bOf(x),c=[...v.clips].reverse().find(c=>b>=c.t&&b<=c.t+c.l/s);
- if(!c){R.vc=null;drawRoll();return}
+ if(!c){if(R.vc){R.vc=null;voxClipUI()}drawRoll();return}
  if(e.button===2){pushUndo();v.clips.splice(v.clips.indexOf(c),1);R.vc=null;drawRoll();renderTracks();save();return}
  if(e.button!==0)return;cv.setPointerCapture(e.pointerId);R.vc=c;const x0=xOf(c.t),x1=xOf(c.t+c.l/s),edge=x1-x0>28?(x<x0+8?'L':x>x1-8?'R':''):'';
- R.drag={mode:'vclip',edge,c,bx:b,t:c.t,o:c.o,l:c.l,moved:false};drawRoll()}
+ R.drag={mode:'vclip',edge,c,bx:b,t:c.t,o:c.o,l:c.l,moved:false};voxClipUI();drawRoll()}
 function voxMove(d,x,e){let db=bOf(x)-d.bx;if(R.snap&&!e.altKey)db=Math.round(db/R.grid)*R.grid;if(!d.moved&&Math.abs(db)>1e-6){pushUndo();d.moved=true}if(!d.moved)return;
  const s=spb(),c=d.c,bl=BLOBS.get(c.b),full=bl?bl.d.length/bl.sr:d.o+d.l;
  if(d.edge==='R')c.l=clamp(d.l+db*s,.05,full-d.o);
@@ -647,7 +655,7 @@ let lchT=0;function liveChord(){cancelAnimationFrame(lchT);lchT=requestAnimation
 function barRange(){return S.loop.on?[S.loop.a,S.loop.b]:(()=>{const a=Math.floor(Math.max(0,S.head)/S.sig)*S.sig;return[a,a+S.sig]})()}
 function shiftFrom(p,dt){const mv=o=>{if(o.t!=null&&o.t>=p-1e-6)o.t=Math.max(0,o.t+dt)};S.tracks.forEach(t=>t.notes.forEach(mv));S.chords.forEach(mv);S.lyr.forEach(mv);S.vox.forEach(v=>v.clips.forEach(mv))}
 /* a recording that runs across p becomes two clips, so its audio can move with the bars */
-function clipCut(p){const s=spb();S.vox.forEach(v=>{const add=[];v.clips.forEach(c=>{if(c.t<p-1e-6&&c.t+c.l/s>p+1e-6){const d=(p-c.t)*s;add.push({...c,t:p,o:c.o+d,l:c.l-d});c.l=d}});v.clips.push(...add)})}
+function clipCut(p){const s=spb();S.vox.forEach(v=>{const add=[];v.clips.forEach(c=>{if(c.t<p-1e-6&&c.t+c.l/s>p+1e-6){const d=(p-c.t)*s;add.push({...c,t:p,o:c.o+d,l:c.l-d,fi:0});c.l=d;c.fo=0}});v.clips.push(...add)})}
 const barsTxt=(a,b)=>{const x=a/S.sig+1,y=b/S.sig;return y-x<1e-6?'bar '+x:'bars '+x+'–'+y};
 function insertBar(){if(T.on)stop();const a=Math.floor(Math.max(0,S.head)/S.sig)*S.sig;pushUndo();clipCut(a);shiftFrom(a,S.sig);if(S.loop.a>=a){S.loop.a+=S.sig;S.loop.b+=S.sig}else if(S.loop.b>a)S.loop.b+=S.sig;
  renderAll();drawRoll();save();toast('Inserted an empty bar at bar '+(a/S.sig+1),true)}

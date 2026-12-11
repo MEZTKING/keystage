@@ -14,7 +14,8 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   or drum pads in its browser and plays its own sound through the computer, over your Wi-Fi.
 * **Vocals**: + Vocal adds a vocal track. Record your voice from any microphone over the beat, then
   move and trim takes in the editor. Each vocal track has a chain (low cut, air, compression, reverb,
-  echo) with Natural, Pop, Club and Dry settings. Takes are saved inside the song file.
+  echo) with Natural, Pop, Club and Dry settings. Click a take to set its own volume and fade in
+  and out. Takes are saved inside the song file.
 * **Piano**: Concert Grand, Mellow Grand and Bright Grand are recordings of a real concert grand
   (Salamander Grand Piano, three loudness layers). Falling notes (the button next to Stage view) drops
   each note onto its key, like a piano tutorial video. Sheet music (Ctrl+Shift+M) writes any two tracks
