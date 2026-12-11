@@ -252,6 +252,7 @@ function buildMenu() {
       { type: 'separator' },
       item('Select all notes in track', 'selectall', 'CmdOrCtrl+A'),
       item('Duplicate selected notes', 'duplicate', 'CmdOrCtrl+D'),
+      item('Step input', 'step'),
       item('Quantize', 'quantize'),
       item('Humanize', 'humanize'),
       item('Move selection up a semitone', 'transup', 'CmdOrCtrl+Up'),

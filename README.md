@@ -61,6 +61,8 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   empty bar, repeat the looped bars or delete them, in every track, chord, lyric and recording at once.
 * **Volume line**: click Volume line under the piano roll to draw fades and swells for a track. Click to
   add a point, drag to move it, right-click to remove it. They play back, export and follow bar edits.
+* **Step input**: turn on Step input above the piano roll, then play notes or chords one at a time (on the
+  computer keys or a MIDI keyboard). Each is written at the playhead, a grid step apart. → adds a rest, Backspace takes one back.
 * **Punch in/out**: turn on Punch (next to Loop) to redo just the bars between the loop markers. Playback
   starts a bar early so you can get ready, only those bars are recorded (notes or voice), and it stops a bar after.
 * **Practice speed** (Alt+↓ and Alt+↑, or Transport → Practice speed): play the whole song from 50% to 125%

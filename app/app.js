@@ -744,14 +744,24 @@ function press(id,n,vel,raw){audio();if(held.has(id))return;liveChord();if($('#d
  capOn(id,()=>downN.get(id)?.n||[],vel);
  const notes=expand(n);downN.set(id,{n:notes,left:false});const lay=sm==='layer'?notes.map(m=>liveOn(L2(),clamp(m+o2,0,127),vel,null)):[];
  if(S.perf.arp!=='Off'){notes.forEach(m=>{ARP.notes.push({id,n:m,vel,seq:ARP.seq++});light(m,1)});held.set(id,{arp:notes,list:lay});if(!ARP.on)arpStart();bandHear();return}
- held.set(id,{list:notes.map(m=>liveOn(tr,m,vel)).concat(lay)});bandHear()}
+ held.set(id,{list:notes.map(m=>liveOn(tr,m,vel)).concat(lay)});bandHear();if(STEP.on)stepDown(tr,notes,vel)}
 /* lt: the key to light (null for none); a sound-only part records into its own track */
 function liveOn(tr,m,vel,lt=m){const now=A.ctx.currentTime,k=tr.id+':'+m,prev=A.sus.get(k);if(prev){prev.voice.stop(now);recEnd(prev);A.sus.delete(k)}
  const voice=startVoice(tr,m,vel,now);wheelOn(voice);if(lt!=null)light(lt,1);const rt=tr.pseudo?(T.on&&T.rec?tr.recTrack():null):tr;return{tr,n:m,lt,voice,rec:rt?recBegin(rt,m,vel):null}}
-function release(id){const h=held.get(id);if(!h)return;held.delete(id);downN.delete(id);liveChord();capOff(id);if(LS.on)lsUp(id);
+function release(id){const h=held.get(id);if(!h)return;held.delete(id);downN.delete(id);liveChord();capOff(id);if(LS.on)lsUp(id);if(STEP.on&&!held.size)stepUp();
  if(h.arp){h.arp.forEach(m=>light(m,-1));ARP.notes=ARP.notes.filter(x=>x.id!==id)}
  h.list.forEach(o=>{if(o.lt!=null)light(o.lt,-1);if(pedal){const k=o.tr.id+':'+o.n,p=A.sus.get(k);if(p&&p!==o){p.voice.stop(A.ctx.currentTime);recEnd(p)}A.sus.set(k,o);return}o.voice.stop(A.ctx.currentTime);recEnd(o)})}
 function setPedal(on){pedal=on;if(MO.dev){const mc=moLive();if(mc>=0)moSend([0xB0|mc,64,on?127:0])}liveChord();$('#susl').classList.toggle('on',on);if(!on&&A.ctx){const now=A.ctx.currentTime;A.sus.forEach(o=>{o.voice.stop(now);recEnd(o)});A.sus.clear()}}
+/* step input: with the transport stopped, each note or chord played is written at the playhead, which then moves on by the grid */
+const STEP={on:false,open:null,hist:[]};
+const stepLen=()=>R.grid||.25;
+function stepToggle(on=!STEP.on){if(on&&(LS.on||cur()?.pseudo))return;STEP.on=on;STEP.open=null;STEP.hist=[];if(on&&T.on)stop();$('#stepb').classList.toggle('on',on);$('#stepb').setAttribute('aria-pressed',on);drawRoll();
+ toast(on?'Step input: play a note or a chord and it is written at the playhead, which moves on by the grid. → adds a rest, Backspace takes back the last step.':'Step input off')}
+function stepDown(tr,notes,vel){if(T.on||LS.on||tr.pseudo||tr!==cur())return;if(!STEP.open){pushUndo();STEP.open={t:Math.max(0,snapB(S.head,Math.round)),tr,list:[]}}
+ const o=STEP.open,d=stepLen();for(const m of notes){if(o.list.some(x=>x.n===m))continue;const nn={t:o.t,n:m,v:vel,d};tr.notes.push(nn);o.list.push(nn)}drawRoll()}
+function stepUp(){const o=STEP.open;if(!o)return;STEP.open=null;STEP.hist.push({t:o.t,tr:o.tr,list:o.list});if(STEP.hist.length>200)STEP.hist.shift();stepMove(o.t+stepLen());renderTracks();save()}
+function stepMove(b){S.head=Math.max(0,b);updPos(S.head);const vis=(rollW-KW)/R.ppb;if(S.head<R.x0||S.head>R.x0+vis-1)R.x0=Math.max(0,S.head-Math.min(2,vis/4));drawRoll()}
+function stepBack(){if(STEP.open)return;const h=STEP.hist.pop(),d=stepLen();if(!h){stepMove(S.head-d);return}pushUndo();h.tr.notes=h.tr.notes.filter(n=>!h.list.includes(n));stepMove(h.t);renderTracks();save()}
 /* arpeggiator */
 const ARP={notes:[],seq:0,on:false,next:0,i:0,timer:null};
 function arpStart(){ARP.on=true;ARP.i=0;const now=A.ctx.currentTime,rate=ARPR[S.perf.arpR];ARP.next=now+.01;
@@ -981,6 +991,7 @@ window.addEventListener('keydown',e=>{const t=e.target,mod=e.ctrlKey||e.metaKey;
  if(c==='F1'){e.preventDefault();$('#dh').showModal();return}
  if(c==='Enter'||c==='NumpadEnter'){e.preventDefault();if(e.shiftKey)toggleRec();else T.on?stop():play(false);return}
  if(c==='Home'){e.preventDefault();$('#home').click();return}
+ if(STEP.on&&!T.on&&!R.sel.size&&!mod&&!e.altKey){if(c==='Backspace'){e.preventDefault();stepBack();return}if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();if(!STEP.open)stepMove(S.head+(e.key==='ArrowRight'?1:-1)*stepLen());return}}
  if(c==='ArrowLeft'){e.preventDefault();setOct(S.oct-1);return}if(c==='ArrowRight'){e.preventDefault();setOct(S.oct+1);return}
  if(c==='ArrowUp'){e.preventDefault();setVel(S.vel+8);return}if(c==='ArrowDown'){e.preventDefault();setVel(S.vel-8);return}
  if(c==='Delete'||c==='Backspace'){if(R.sel.size||(S.vsel>=0&&R.vc)){e.preventDefault();delSel()}return}
@@ -1096,6 +1107,7 @@ function drawRoll(){const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.c
  if(tr.patch.engine==='drums'&&R.rowH>=12){g.fillStyle='rgba(238,237,232,.55)';for(let n=R.top;n>=lowN;n--)if(n>=36&&n<=47)g.fillText(DRUMN[n%12],KW+4+0,yOf(n)+R.rowH/2)}
  if(laneOn())drawLane(tr,W,H);
  singDraw(W);
+ if(STEP.on&&!T.on){const x=xOf(S.head);if(x+stepLen()*R.ppb>KW){g.fillStyle='rgba(95,211,198,.16)';g.fillRect(Math.max(KW,x),RH,stepLen()*R.ppb,(laneOn()?rollH-VLH:H)-RH)}}
  const ph=T.on&&A.ctx?beatAt(A.ctx.currentTime):S.head;if(ph>=0){const x=xOf(ph);if(x>=KW){g.fillStyle='#ff5a36';g.fillRect(Math.round(x),0,2,H)}}}
 /* the velocity lane: a stem per note, as tall as it plays loud */
 function drawLane(tr,W,H){if(R.vol)return drawAuto(tr,W,H);const y0=H-VLH;g.fillStyle='#0f1014';g.fillRect(0,y0,W,VLH);g.fillStyle='#2b2f38';g.fillRect(0,y0,W,1);g.fillStyle='#a3a6b0';g.font='11px Archivo,sans-serif';g.fillText('Velocity',6,y0+12);g.font='13px Archivo,sans-serif';
@@ -1235,7 +1247,7 @@ function toggleRec(){audio();if(T.rec&&T.vox){if(VREC.on)voxFinish();T.rec=T.vox
  T.rec=true;pushed=false;T.recNew=new Set();const pu=!T.on&&S.punch;if(pu)punchPlay();else if(!T.on)play(S.countIn);else{T.recStart=beatAt(recNow())}ui();toast((pu?'Punching in '+barsTxt(S.loop.a,S.loop.b)+' on ':'Recording into ')+cur().name)}
 $('#play').onclick=()=>T.on?stop():play(false);$('#stop').onclick=()=>stop();$('#rec').onclick=toggleRec;
 $('#home').onclick=()=>{const was=T.on;if(was)stop();S.head=S.loop.on?S.loop.a:0;R.x0=Math.max(0,S.head-1);updPos(S.head);drawRoll()};
-$('#metro').onclick=()=>{S.metro=!S.metro;ui();save()};$('#cin').onclick=()=>{S.countIn=!S.countIn;ui();save()};$('#spdt').onclick=()=>setSpeed(1);$('#punch').onclick=()=>{S.punch=!S.punch;ui();drawRoll();save();toast(S.punch?'Punch on: recording now covers only '+barsTxt(S.loop.a,S.loop.b)+', with a bar before to get ready. Shift-drag the ruler to change it.':'Punch off')};$('#loop').onclick=()=>{pushUndo();S.loop.on=!S.loop.on;ui();drawRoll();save()};
+$('#metro').onclick=()=>{S.metro=!S.metro;ui();save()};$('#cin').onclick=()=>{S.countIn=!S.countIn;ui();save()};$('#spdt').onclick=()=>setSpeed(1);$('#stepb').onclick=()=>stepToggle();$('#punch').onclick=()=>{S.punch=!S.punch;ui();drawRoll();save();toast(S.punch?'Punch on: recording now covers only '+barsTxt(S.loop.a,S.loop.b)+', with a bar before to get ready. Shift-drag the ruler to change it.':'Punch off')};$('#loop').onclick=()=>{pushUndo();S.loop.on=!S.loop.on;ui();drawRoll();save()};
 $('#undo').onclick=undo;$('#redo').onclick=redo;
 function setBpm(v){v=clamp(Math.round(v*100)/100,30,300);if(!isFinite(v)||v===S.bpm)return;S.bpm=v;if(T.on)anchor(T.time,T.pos);A.mix&&A.mix.update(S.fx);ui();save()}
 $('#bpm').addEventListener('change',e=>{const v=Math.round(+e.target.value*100)/100;if(!isFinite(v)||!v){ui();return}if(clamp(v,30,300)!==S.bpm)pushUndo();setBpm(v);e.target.value=S.bpm});
@@ -3033,7 +3045,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  humanize:()=>$('#hum').click(),compose:openCompose,duptrack:()=>{openTMenu(S.sel,0,0);tmenu.querySelector('[data-a="dup"]').click()},
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
- play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),'spd-down':()=>spdStep(-1),'spd-up':()=>spdStep(1),'spd-1':()=>setSpeed(1),'prac-all':()=>practice('all'),'prac-vocals':()=>practice('vocals'),'prac-drums':()=>practice('drums'),'prac-bass':()=>practice('bass'),'prac-other':()=>practice('other'),'prac-only':()=>practice('only'),punch:()=>$('#punch').click(),loop:()=>$('#loop').click(),panic,
+ play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),step:()=>stepToggle(),'spd-down':()=>spdStep(-1),'spd-up':()=>spdStep(1),'spd-1':()=>setSpeed(1),'prac-all':()=>practice('all'),'prac-vocals':()=>practice('vocals'),'prac-drums':()=>practice('drums'),'prac-bass':()=>practice('bass'),'prac-other':()=>practice('other'),'prac-only':()=>practice('only'),punch:()=>$('#punch').click(),loop:()=>$('#loop').click(),panic,
  audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),insertbar:insertBar,dupbars:dupBars,delbars:delBars,capture:()=>capture(),beat:()=>openBeat(),midiout:()=>openMO(S.sel),finder:()=>openFind(),sing:()=>singToggle(),stems:()=>stemsCmd(),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
