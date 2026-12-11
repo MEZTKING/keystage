@@ -3,6 +3,8 @@
 A music studio you play from your computer keyboard: over 170 sounds, including 128 recorded instruments, multitrack recording,
 piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stems and one-shot samples.
 
+* **Start screen**: on first launch (and from Help → Start screen) one click takes you to playing,
+  lessons, learning a song from audio, composing, guitar, ear training or your songs.
 * **Play live**: eight quick sounds on F2–F9, split or layer a second sound, and a backing band
   (drums, bass, keys) that follows the chords you play. Stage view (Ctrl+L) for performing.
 * **Learn**: 28 lessons from finding middle C to improvising with the band. The keys to play light

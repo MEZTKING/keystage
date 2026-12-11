@@ -2572,13 +2572,14 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
  play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),loop:()=>$('#loop').click(),panic,
- audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
+ audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});
  KS.onImportMidi(o=>{if(isObj(o)&&o.data instanceof ArrayBuffer)importMidiBytes(new Uint8Array(o.data),String(o.name||'MIDI file'))});
  KS.onNotice?.(m=>toast(m.slice(0,200)));
  KS.version().then(v=>{$('#ver').textContent='Keystage '+v+' · Help → Check for updates'}).catch(()=>{})}
+const FIRSTRUN=!localStorage.getItem('keystage-project');
 start({});
 try{const d=JSON.parse(localStorage.getItem('keystage-doc')||'null');if(isObj(d)&&typeof d.sig==='string')savedSig=d.sig}catch{}
 if(savedSig===null){savedSig=projSig();try{localStorage.setItem('keystage-doc',JSON.stringify({sig:savedSig}))}catch{}}checkDirty();
@@ -2586,4 +2587,13 @@ if(KS)KS.docPath().then(p=>{projPath=typeof p==='string'?p:null}).catch(()=>{});
 $('#xnote').textContent='Files are rendered offline at full quality, with the same effects you hear. Stems and multisamples go into a new folder inside the folder you choose.';
 
 document.addEventListener('pointerdown',()=>{if(A.ctx&&A.ctx.state==='suspended')A.ctx.resume()},{capture:true});
+/* ---------- start screen: the main things Keystage does, one click each ---------- */
+const STK='keystage-start';
+function openStart(){document.querySelectorAll('dialog[open]').forEach(d=>d.close());let o={};try{o=JSON.parse(localStorage.getItem(STK)||'{}')||{}}catch{}$('#stshow').checked=o.show===true;$('#dstart').showModal()}
+$('#stshow').onchange=e=>{try{localStorage.setItem(STK,JSON.stringify({seen:1,show:e.target.checked}))}catch{}};
+$('#dstart').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;$('#dstart').close();
+ ({play:()=>{},learn:openLearn,song:()=>learnSongOpen(),compose:openCompose,guitar:()=>openGuitar(),ear:openEar,open:openProject,new:newProject})[b.dataset.st]()});
+{let o=null;try{o=JSON.parse(localStorage.getItem(STK)||'null')}catch{}
+ if(o?.show||(!o&&FIRSTRUN)){try{localStorage.setItem(STK,JSON.stringify({seen:1,show:!!o?.show}))}catch{}setTimeout(()=>{if(!document.querySelector('dialog[open]'))openStart()},400)}}
+
 }

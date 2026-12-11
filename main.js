@@ -296,6 +296,7 @@ function buildMenu() {
     ] },
     { label: '&View', submenu: view },
     { label: '&Help', submenu: [
+      item('Start screen…', 'start'),
       item('Learn to play…', 'learn'),
       item('Ear training…', 'ear'),
       item('Keyboard shortcuts', 'help', 'F1'),

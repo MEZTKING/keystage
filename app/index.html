@@ -239,6 +239,7 @@ dialog.eard{width:560px;max-width:calc(100vw - 40px);position:fixed;inset:120px 
 .gtview{background:#22252d;border-radius:10px;padding:10px;max-height:min(62vh,700px);overflow:auto;min-height:160px}.gtview svg{display:block;max-width:100%}.gtchs{display:flex;flex-wrap:wrap;gap:10px}.gtch{background:none;border:1px solid var(--ln);border-radius:10px;padding:6px 6px 2px;color:var(--ink);cursor:pointer;text-align:center}.gtch:hover{border-color:var(--ice)}.gtch small{display:block;font-size:11px;opacity:.6;margin-bottom:4px}#dgt .dh{gap:10px}#dgt.v-tab .gtonly-chords,#dgt.v-tuner .gtonly-chords,#dgt.v-chords .gtonly-tab,#dgt.v-tuner .gtonly-tab,#dgt.v-tuner .gtnot-tuner{display:none}.gttun{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0}.gttun .big{font-size:64px;font-weight:800;line-height:1}.gttun .big.ok{color:#5fd07a}.gttun .cents{font-variant-numeric:tabular-nums;opacity:.8}.gtmeter{position:relative;width:min(520px,90%);height:34px;border-radius:17px;background:linear-gradient(90deg,#4a2a2a,#2a3a2c 40%,#2f6a3a 50%,#2a3a2c 60%,#4a2a2a)}.gtmeter i{position:absolute;top:3px;bottom:3px;width:4px;margin-left:-2px;background:#fff;border-radius:2px;left:50%;transition:left .08s}.gtmeter::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.5}.gtstr{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.gtstr .sb.on{border-color:#5fd07a;color:#5fd07a}
 .knob.ml .kl::after{content:" \2022";color:var(--ice)}.knob.mlw{outline:2px dashed var(--ice);outline-offset:2px;border-radius:10px}
 dialog#dmet{width:420px}.metg{display:flex;flex-direction:column;gap:12px}.metg .chk{display:flex;gap:8px;align-items:center}.metg input[type=range]{width:100%;accent-color:var(--acc)}
+.stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.stc{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--pn2);border:1px solid var(--ln);border-radius:14px;padding:14px;color:var(--ink);cursor:pointer;min-height:120px}.stc:hover,.stc:focus-visible{border-color:var(--acc)}.stc b{font-size:17px}.stc small{font-size:13px;opacity:.7;line-height:1.4}.stshow{display:flex;gap:8px;align-items:center;margin-top:12px;opacity:.85}
 .lprog .lpt{white-space:nowrap;font-size:13px}
 #sgwork .lprog{margin:6px 0 10px}#sgbar{width:0;transition:width .2s}
 .sgsum{font-size:16px;font-weight:600;margin:0 0 10px}
@@ -455,6 +456,22 @@ body.stage .kb{flex:1 1 auto}
     <label class="f">Clicks <select id="metsub"><option value="1">On each beat</option><option value="2">Eighth notes</option><option value="3">Triplets</option><option value="4">Sixteenth notes</option></select></label>
     <label class="chk"><input type="checkbox" id="metacc"> Louder first beat of each bar</label>
     <button class="tb" id="mettry">Hear one bar</button>
+  </div>
+</dialog>
+<dialog id="dstart" class="wide" aria-labelledby="sth">
+  <div class="dh"><h2 id="sth">What would you like to do?</h2><button class="sb" data-close>Just play</button></div>
+  <div class="db">
+    <div class="stgrid">
+      <button class="stc" data-st="play"><b>Play</b><small>Play the keys on screen, your computer keyboard (Z to M and Q to P) or a MIDI keyboard. Pick a sound above.</small></button>
+      <button class="stc" data-st="learn"><b>Learn piano</b><small>Short lessons from middle C to playing with a band. The keys to press light up.</small></button>
+      <button class="stc" data-st="song"><b>Learn a song you have</b><small>Open an MP3 or other audio file. Keystage writes out its chords and notes so you can practise it.</small></button>
+      <button class="stc" data-st="compose"><b>Make a song for me</b><small>Pick a style and a mood; Keystage writes drums, bass, chords and a tune you can change.</small></button>
+      <button class="stc" data-st="guitar"><b>Guitar</b><small>Tab for any track, chord shapes, a strummed guitar part and a tuner.</small></button>
+      <button class="stc" data-st="ear"><b>Train your ear</b><small>Name intervals and chords, and play tunes back after hearing them.</small></button>
+      <button class="stc" data-st="open"><b>Open a song</b><small>A Keystage song, or a MIDI file.</small></button>
+      <button class="stc" data-st="new"><b>Start a new song</b><small>An empty song with a piano track, ready to record.</small></button>
+    </div>
+    <label class="chk stshow"><input type="checkbox" id="stshow"> Show this when Keystage starts</label>
   </div>
 </dialog>
 <dialog id="dear" class="eard" aria-labelledby="earh">
