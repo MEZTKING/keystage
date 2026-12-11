@@ -537,6 +537,20 @@ async function importAudio(buf,name){const ctx=audio();if(buf.byteLength>300*104
  pushUndo();let tr=S.vox[S.vsel];if(!tr){if(S.vox.length>=MAXV)return toast('A song can have up to '+MAXV+' vocal and audio tracks');tr=mkVox(String(baseName(name||'Audio')).replace(SONGX,'').slice(0,40)||'Audio');tr.color=COLORS[(S.vox.length+5)%COLORS.length];Object.assign(tr.patch,{gain:0,lowcut:20,air:0,comp:0,rev:0,dly:0,pump:0});S.vox.push(tr);S.vsel=S.vox.length-1}
  const t=Math.max(0,Math.round((S.head||0)*4)/4);voxPlace(tr,{t,b:id,o:0,l:len/sr});renderAll();drawRoll();save();
  toast('Imported '+(name||'the audio')+' onto '+tr.name+(len<ab.length?' (the first 15 minutes)':'')+'. Drag it to move it, drag its edges to trim.',true)}
+/* write down the notes of a vocal or audio track (a sung or hummed tune, an imported recording) on a new instrument track */
+async function voxToNotes(v){if(SG.busy||!v.clips.length)return;if(S.tracks.length>=MAXTR)return toast('A song can have up to '+MAXTR+' tracks');if(T.on)stop();SG.busy=true;
+ try{const s=spb(),t0=Math.min(...v.clips.map(c=>c.t)),t1=Math.max(...v.clips.map(c=>c.t+c.l/s)),dur=(t1-t0)*s;if(dur>15*60)throw Error('That track is too long (more than 15 minutes)');
+  toast('Listening to '+v.name+'…');const oc=new OfflineAudioContext(1,Math.ceil(dur*AN_SR)+1,AN_SR);
+  for(const c of v.clips){const bl=BLOBS.get(c.b);if(!bl)continue;const b=oc.createBuffer(1,bl.d.length,bl.sr);b.copyToChannel(bl.d,0);const src=oc.createBufferSource();src.buffer=b;src.connect(oc.destination);src.start((c.t-t0)*s,c.o,c.l)}
+  const x=(await oc.startRendering()).getChannelData(0);const {L,bp}=await bpLoad();const fr=[],on=[];let last=0;
+  await bp.evaluateModel(x,(f,o)=>{fr.push(...f);on.push(...o)},p=>{if(p-last>.2){last=p;toast('Writing down the notes… '+Math.round(p*100)+'%')}});
+  const raw=L.noteFramesToTime(L.outputToNotesPoly(fr,on,.5,.3,11)).map(n=>({t:n.startTimeSeconds,d:n.durationSeconds,n:n.pitchMidi,v:n.amplitude}));
+  /* a voice is one line: keep the strongest note at each moment */
+  const mono=[];for(const n of raw.sort((a,b)=>a.t-b.t||b.v-a.v)){const l=mono[mono.length-1];if(l&&n.t<l.t+l.d-.03){if(n.v>l.v*1.3){l.d=Math.max(.05,n.t-l.t);mono.push(n)}continue}mono.push(n)}
+  const q=b=>Math.round(b*4)/4,notes=mono.map(n=>{const a=q(t0+n.t/s),e=q(t0+(n.t+n.d)/s);return{t:a,n:n.n,v:clamp(.45+.55*n.v,.2,1),d:Math.max(.25,e-a)}}).filter(n=>n.n>=21&&n.n<=108);
+  if(!notes.length)throw Error('No clear notes were heard on '+v.name);pushUndo();const tr=mkTrack(fpatch('Flute'),v.name+' notes');tr.notes=notes.slice(0,MAXN);S.tracks.push(tr);S.sel=S.tracks.length-1;S.vsel=-1;applyBus(tr);gmNeed(tr.patch);
+  renderAll();drawRoll();save();toast('Wrote '+notes.length+' notes from '+v.name+' onto a new track. Pick any sound for it.',true)}
+ catch(e){if(!e.user)console.error(e);toast(errMsg(e))}finally{SG.busy=false}}
 /* a new take replaces what it covers on its track: older takes are trimmed or split around it */
 function voxPlace(tr,n){const s=spb(),n0=n.t,n1=n.t+n.l/s,out=[];
  for(const c of tr.clips){const c0=c.t,c1=c.t+c.l/s;if(c1<=n0+1e-6||c0>=n1-1e-6){out.push(c);continue}
@@ -552,10 +566,11 @@ function voxRowClick(e,row){const j=+row.dataset.v,t=S.vox[j];if(!t)return;
  if(j!==S.vsel)voxSelect(j)}
 function voxRowInput(e,row){const t=S.vox[+row.dataset.v];if(!t)return;if(e.target.matches('.tv')){undoSoon('vv'+t.id);t.vol=+e.target.value;applyBus(t)}else if(e.target.matches('.tn')){undoSoon('vn'+t.id);t.name=e.target.value.slice(0,40);if(S.vox[S.vsel]===t)$('#rtitle').textContent=t.name}save()}
 function openVMenu(j,x,y){tmenu.dataset.v=j;delete tmenu.dataset.i;const t=S.vox[j];
- tmenu.innerHTML=`<div class="sw" aria-label="Colour">${COLORS.map(c=>`<button role="menuitem" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"${c===t.color?' class="on"':''}></button>`).join('')}</div><button role="menuitem" data-a="vclr"${t.clips.length?'':' disabled'}>Delete all takes</button><button role="menuitem" data-a="vdel">Delete vocal track</button>`;
+ tmenu.innerHTML=`<div class="sw" aria-label="Colour">${COLORS.map(c=>`<button role="menuitem" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"${c===t.color?' class="on"':''}></button>`).join('')}</div><button role="menuitem" data-a="vnotes"${t.clips.length?'':' disabled'}>Turn into notes</button><button role="menuitem" data-a="vclr"${t.clips.length?'':' disabled'}>Delete all takes</button><button role="menuitem" data-a="vdel">Delete vocal track</button>`;
  tmenu.hidden=false;const r=tmenu.getBoundingClientRect();tmenu.style.left=Math.max(4,Math.min(x,innerWidth-r.width-8))+'px';tmenu.style.top=Math.max(4,Math.min(y,innerHeight-r.height-8))+'px';tmenu.querySelector('button:not([disabled])').focus()}
 function voxMenu(b){const j=+tmenu.dataset.v,t=S.vox[j];tmenu.hidden=true;if(!t)return;
  if(b.dataset.c){pushUndo();t.color=b.dataset.c;renderTracks();drawRoll();save();return}
+ if(b.dataset.a==='vnotes'){tmenu.hidden=true;voxToNotes(t);return}
  if(b.dataset.a==='vclr'){pushUndo();t.clips=[];R.vc=null;renderTracks();drawRoll();save();toast('Takes deleted',true);return}
  if(b.dataset.a==='vdel'){if(VREC.on&&VREC.tr===t.id)stop();pushUndo();S.vox.splice(j,1);if(S.vsel===j){S.vsel=-1;R.vc=null;if(!VREC.on)micClose()}else if(S.vsel>j)S.vsel--;renderAll();save();toast('Vocal track deleted',true)}}
 function addVox(){if(S.vox.length>=MAXV)return toast('A song can have up to '+MAXV+' vocal tracks');pushUndo();const v=mkVox('Vocal'+(S.vox.length?' '+(S.vox.length+1):''));v.color=S.vox.length?COLORS[(S.vox.length+5)%COLORS.length]:VCOL;S.vox.push(v);applyBus(v);voxSelect(S.vox.length-1);save();
