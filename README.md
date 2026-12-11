@@ -38,10 +38,10 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
 
 ## Install
 
-* **Keystage-Setup-1.5.0.exe**: installs for your user only (no admin rights needed), adds
+* **Keystage-Setup-1.6.0.exe**: installs for your user only (no admin rights needed), adds
   Start-menu and desktop shortcuts, and makes `.ksproj` songs open in Keystage when double-clicked.
   Uninstall from *Settings → Apps*. Your songs and settings are kept.
-* **Keystage-1.5.0-portable.exe**: runs without installing. Handy on a USB stick.
+* **Keystage-1.6.0-portable.exe**: runs without installing. Handy on a USB stick.
 
 The app isn't code-signed, so Windows SmartScreen may say "Windows protected your PC".
 Click **More info → Run anyway**. This happens once.
@@ -61,11 +61,11 @@ Needs Node.js 20 or newer.
 ```
 npm install
 npm start          # run from source
-npm run dist       # builds dist\Keystage-Setup-1.5.0.exe and the portable exe
+npm run dist       # builds dist\Keystage-Setup-1.6.0.exe and the portable exe
 ```
 
 The `build/installer.nsi` script is an alternative installer that `makensis` can compile on
-Linux (`cd build && makensis -DVERSION=1.5.0 installer.nsi`) after
+Linux (`cd build && makensis -DVERSION=1.6.0 installer.nsi`) after
 `npx electron-builder --win portable` has produced `dist/win-unpacked`.
 
 ## Project layout
