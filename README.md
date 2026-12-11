@@ -61,6 +61,10 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, Musi
   empty bar, repeat the looped bars or delete them, in every track, chord, lyric and recording at once.
 * **Volume line**: click Volume line under the piano roll to draw fades and swells for a track. Click to
   add a point, drag to move it, right-click to remove it. They play back, export and follow bar edits.
+* **Name the chords**: Track → Name the chords from the notes writes chord symbols above the piano roll for a
+  song that has notes but no chords, such as an imported MIDI file or score, using the same chord finder as Learn a song.
+* **Bounce to audio**: right-click a track → Bounce to an audio track (or Track → Bounce track to audio) renders
+  it, with its effects and volume line, onto a new audio track and mutes the original, which stays editable.
 * **Step input**: turn on Step input above the piano roll, then play notes or chords one at a time (on the
   computer keys or a MIDI keyboard). Each is written at the playhead, a grid step apart. → adds a rest, Backspace takes one back.
 * **Punch in/out**: turn on Punch (next to Loop) to redo just the bars between the loop markers. Playback
@@ -96,10 +100,10 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, Musi
 
 ## Install
 
-* **Keystage-Setup-1.7.0.exe**: installs for your user only (no admin rights needed), adds
+* **Keystage-Setup-1.8.0.exe**: installs for your user only (no admin rights needed), adds
   Start-menu and desktop shortcuts, and makes `.ksproj` songs open in Keystage when double-clicked.
   Uninstall from *Settings → Apps*. Your songs and settings are kept.
-* **Keystage-1.7.0-portable.exe**: runs without installing. Handy on a USB stick.
+* **Keystage-1.8.0-portable.exe**: runs without installing. Handy on a USB stick.
 
 The app isn't code-signed, so Windows SmartScreen may say "Windows protected your PC".
 Click **More info → Run anyway**. This happens once.
@@ -119,11 +123,11 @@ Needs Node.js 20 or newer.
 ```
 npm install
 npm start          # run from source
-npm run dist       # builds dist\Keystage-Setup-1.7.0.exe and the portable exe
+npm run dist       # builds dist\Keystage-Setup-1.8.0.exe and the portable exe
 ```
 
 The `build/installer.nsi` script is an alternative installer that `makensis` can compile on
-Linux (`cd build && makensis -DVERSION=1.7.0 installer.nsi`) after
+Linux (`cd build && makensis -DVERSION=1.8.0 installer.nsi`) after
 `npx electron-builder --win portable` has produced `dist/win-unpacked`.
 
 ## Project layout
