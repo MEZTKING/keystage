@@ -61,6 +61,10 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   empty bar, repeat the looped bars or delete them, in every track, chord, lyric and recording at once.
 * **Volume line**: click Volume line under the piano roll to draw fades and swells for a track. Click to
   add a point, drag to move it, right-click to remove it. They play back, export and follow bar edits.
+* **Punch in/out**: turn on Punch (next to Loop) to redo just the bars between the loop markers. Playback
+  starts a bar early so you can get ready, only those bars are recorded (notes or voice), and it stops a bar after.
+* **Practice mixes**: once a recording is split into parts, or a song learned, the mixer and Track → Practice mix
+  have one-click mixes: Sing it yourself, No drums, No bass, No instruments, Vocals only and Everything.
 * **Sections**: right-click the ruler to mark Intro, Verse, Chorus and so on. Click a section to
   jump there, Shift-click to loop it, double-click to rename it. Practice offers each section, and the
   song sheet shows them above the lyrics.

@@ -273,6 +273,14 @@ function buildMenu() {
       item('Split the recording into vocals, drums, bass and other…', 'stems'),
       item('Beat maker…', 'beat', 'CmdOrCtrl+Shift+B'),
       item('Sing along', 'sing', 'CmdOrCtrl+Shift+V'),
+      { label: 'Practice mix', submenu: [
+        item('Everything', 'prac-all'),
+        item('Sing it yourself (no vocals)', 'prac-vocals'),
+        item('No drums', 'prac-drums'),
+        item('No bass', 'prac-bass'),
+        item('No other instruments', 'prac-other'),
+        item('Vocals only', 'prac-only')
+      ] },
       { type: 'separator' },
       item('Move song up a semitone', 'keyup'),
       item('Move song down a semitone', 'keydown'),
@@ -289,6 +297,7 @@ function buildMenu() {
       item('Metronome', 'metro'),
       item('Metronome settings…', 'metrosettings'),
       item('Count-in', 'countin'),
+      item('Punch in/out', 'punch'),
       item('Capture what I just played', 'capture', 'CmdOrCtrl+Shift+R'),
       item('Loop', 'loop'),
       { type: 'separator' },
