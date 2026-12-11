@@ -242,6 +242,7 @@ dialog.eard{width:560px;max-width:calc(100vw - 40px);position:fixed;inset:120px 
 .knob.ml .kl::after{content:" \2022";color:var(--ice)}.knob.mlw{outline:2px dashed var(--ice);outline-offset:2px;border-radius:10px}
 dialog#dmet{width:420px}.metg{display:flex;flex-direction:column;gap:12px}.metg .chk{display:flex;gap:8px;align-items:center}.metg input[type=range]{width:100%;accent-color:var(--acc)}
 .stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.stc{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--pn2);border:1px solid var(--ln);border-radius:14px;padding:14px;color:var(--ink);cursor:pointer;min-height:120px}.stc:hover,.stc:focus-visible{border-color:var(--acc)}.stc b{font-size:17px}.stc small{font-size:13px;opacity:.7;line-height:1.4}.stshow{display:flex;gap:8px;align-items:center;margin-top:12px;opacity:.85}
+.exi{margin:0 0 12px;opacity:.8;line-height:1.45}.exc{min-height:170px}.exk{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--acc)}.exm{margin-top:auto;font-size:12px;opacity:.6}.exown{margin-top:16px;padding:12px 14px;border:1px dashed var(--ln);border-radius:12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.exown span{opacity:.75;line-height:1.4}.exob{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .lead{color:#1b1b1b;font:16px/1.35 Archivo,sans-serif;padding:8px 6px}.lead h1{font-size:26px;margin:4px 0 2px}.lead .meta{opacity:.65;margin-bottom:12px}.lead .dg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}.lead .dg svg{width:84px;height:auto}.lead .lsl{margin:0 0 12px;break-inside:avoid}.lead .lsc{font-weight:700;color:#c2410c;white-space:pre;font-size:15px;min-height:1.2em}.lead .lst{white-space:pre-wrap}.lead .bars{display:grid;grid-template-columns:repeat(4,1fr);border-left:1px solid #999}.lead .bars div{border-right:1px solid #999;padding:6px 8px;font-weight:700;color:#c2410c;min-height:1.6em}
 .cpads{display:flex;gap:12px;align-items:stretch;padding:6px 0 10px;flex-wrap:wrap}.cpk{display:flex;flex-direction:column;gap:6px;justify-content:center}.cpg{display:grid;grid-template-columns:repeat(8,minmax(78px,1fr));gap:8px;flex:1 1 640px}.cpad{background:var(--pn2);border:1px solid var(--ln);border-radius:12px;color:var(--ink);padding:10px 6px;cursor:pointer;touch-action:none;user-select:none;display:flex;flex-direction:column;align-items:center;gap:2px}.cpad b{font-size:18px}.cpad small{opacity:.6;font-size:12px}.cpad.on{background:var(--acc);border-color:var(--acc);color:#fff}.cpad.home{border-color:#6f7b93}
 dialog#dbeat{width:min(900px,calc(100vw - 40px))}.bmbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:6px 0}#dbeat .bmbar input[type=number]{width:64px}#dbeat #bmsw{width:110px}.bmgrid{display:grid;gap:3px;margin:10px 0;background:#1b1d23;padding:8px;border-radius:10px}.bmrow{background:none;border:0;color:var(--mu);text-align:right;padding:0 8px 0 0;font:12px Archivo,sans-serif;cursor:pointer;white-space:nowrap}.bmrow:hover{color:var(--ink)}.bmc{height:22px;border:1px solid var(--ln);border-radius:4px;background:var(--pn2);cursor:pointer;padding:0}.bmc.bt{background:#2a2e38}.bmc.br{margin-left:4px}.bmc.on{background:var(--acc);border-color:var(--acc);opacity:.8}.bmc.ac{background:var(--acc);border-color:#fff}.bmc.so{background:var(--acc);border-color:var(--acc);opacity:.4}.bmc.now{box-shadow:inset 0 0 0 2px var(--ice)}
@@ -475,6 +476,7 @@ body.stage .kb{flex:1 1 auto}
       <button class="stc" data-st="play"><b>Play</b><small>Play the keys on screen, your computer keyboard (Z to M and Q to P) or a MIDI keyboard. Pick a sound above.</small></button>
       <button class="stc" data-st="learn"><b>Learn piano</b><small>Short lessons from middle C to playing with a band. The keys to press light up.</small></button>
       <button class="stc" data-st="song"><b>Learn a song you have</b><small>Open an MP3 or other audio file. Keystage writes out its chords and notes so you can practise it.</small></button>
+      <button class="stc" data-st="examples"><b>Example songs</b><small>Four original songs with a full band, chords and words: a ballad, pop, folk-pop and dark electronic.</small></button>
       <button class="stc" data-st="compose"><b>Make a song for me</b><small>Pick a style and a mood; Keystage writes drums, bass, chords and a tune you can change.</small></button>
       <button class="stc" data-st="guitar"><b>Guitar</b><small>Tab for any track, chord shapes, a strummed guitar part and a tuner.</small></button>
       <button class="stc" data-st="ear"><b>Train your ear</b><small>Name intervals and chords, and play tunes back after hearing them.</small></button>
@@ -482,6 +484,16 @@ body.stage .kb{flex:1 1 auto}
       <button class="stc" data-st="new"><b>Start a new song</b><small>An empty song with a piano track, ready to record.</small></button>
     </div>
     <label class="chk stshow"><input type="checkbox" id="stshow"> Show this when Keystage starts</label>
+  </div>
+</dialog>
+<dialog id="dex" class="wide" aria-labelledby="exh">
+  <div class="dh"><h2 id="exh">Example songs</h2><button class="sb" data-close>Close</button></div>
+  <div class="db">
+    <p class="exi">Original songs written for Keystage. Each has a band arranged in its style, the chords, the words and the sections, so you can play along, mute the tune and sing it, or change anything.</p>
+    <div class="stgrid" id="exgrid"></div>
+    <label class="chk stshow"><input type="checkbox" id="explay" checked> Start playing when it opens</label>
+    <div class="exown"><b>Want to play a song by an artist you like?</b><span>Keystage can't include other people's songs, but it can write out one you have: open your own audio copy, or import sheet music or a MIDI file you bought.</span>
+      <div class="exob"><button class="tb" data-exo="song">Learn a song from audio…</button><button class="tb" data-exo="score">Import MusicXML…</button><button class="tb" data-exo="midi">Import MIDI…</button></div></div>
   </div>
 </dialog>
 <dialog id="dbeat" aria-labelledby="bmh">

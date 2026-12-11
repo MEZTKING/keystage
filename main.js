@@ -225,6 +225,7 @@ function buildMenu() {
   const tpl = [
     { label: '&File', submenu: [
       item('New song', 'new', 'CmdOrCtrl+N'),
+      item('Example songs…', 'examples'),
       item('Open…', 'open', 'CmdOrCtrl+O'),
       { label: 'Open recent', submenu: recent },
       { type: 'separator' },

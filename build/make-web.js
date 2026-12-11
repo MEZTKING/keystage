@@ -44,4 +44,5 @@ fs.mkdirSync(vout, { recursive: true });
 fs.cpSync(path.join(APP, 'vendor'), vout, { recursive: true });
 // MusicXML import/export also loads on demand, from next to the page.
 fs.copyFileSync(path.join(APP, 'musicxml.js'), path.join(path.dirname(path.resolve(out)), 'musicxml.js'));
+fs.copyFileSync(path.join(APP, 'examples.js'), path.join(path.dirname(path.resolve(out)), 'examples.js'));
 console.log('wrote ' + out + ' (' + html.length + ' bytes)');

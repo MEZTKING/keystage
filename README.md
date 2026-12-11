@@ -27,6 +27,12 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, Musi
   (the General MIDI set, from MuseScore General). Find them under Real instruments, by family, or
   with the search box. MIDI files open with each track on its own instrument. Compose has Rock band,
   Acoustic, Jazz, Funk and Orchestral styles played on them.
+* **Example songs**: File → Example songs, or the start screen. Four original songs written for
+  Keystage, each with a full band arranged in its style, chords, words and sections: Paper Lanterns
+  (piano ballad), Satellite Summer (upbeat pop), Harbor Road (acoustic folk-pop) and Glass City (dark
+  electronic). The tune is on its own track, so you can mute it and play or sing the melody yourself.
+  To play a song by an artist you like, open your own copy with Learn a song, or import sheet music or
+  MIDI you have.
 * **Learn a song from audio**: File → Learn a song from audio (Ctrl+Shift+O), or Learn → Open a song.
   Open an MP3, M4A, WAV, FLAC or OGG you have, and Keystage finds the tempo, key, chords and notes,
   then writes it out as a song (Melody, Chords, Left hand), as a piano piece (Right hand and Left
@@ -135,6 +141,7 @@ Linux (`cd build && makensis -DVERSION=1.8.0 installer.nsi`) after
 * `main.js`: window, menus, file dialogs, close-without-saving prompt, file associations
 * `preload.js`: the narrow, safe bridge between the page and the file system
 * `app/`: the studio itself (audio engine, UI, encoders), bundled font and MP3 encoder
+* `app/examples.js`: the example songs (tunes, chords and words); the band parts are arranged in `app/app.js` when one is opened
 * `app/vendor/`: the note finder used by Learn a song: Spotify's Basic Pitch model running on
   TensorFlow.js (both Apache-2.0), the Concert Grand recordings (Salamander Grand Piano, CC BY 3.0) and
   abcjs for sheet music (MIT), and the recorded instruments in `app/vendor/gm/` (MuseScore General,
