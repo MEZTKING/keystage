@@ -1946,7 +1946,7 @@ async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBu
   if(SG.cancel)throw SGCANCEL;songStep(.95,'Listening for drums');await anYield();
   /* the drums: a small trained listener marks kick, snare, hi-hats, cymbals and toms */
   let drums=null;try{if(typeof transcribeDrums!=='function')await loadJS('vendor/drums.js');const bt=an.beats.slice();if(bt[0]===0&&an.ph<0)bt[0]=an.ph;drums=transcribeDrums(x,AN_SR,bt)}catch(e){console.error(e)}
-  if(SG.cancel)throw SGCANCEL;songStep(.96,'Building practice tracks');await anYield();
+  if(SG.cancel)throw SGCANCEL;try{if(typeof gtStrum!=='function')await loadJS('vendor/guitar.js')}catch(e){console.error(e)}songStep(.96,'Building practice tracks');await anYield();
   const notes=L.noteFramesToTime(L.outputToNotesPoly(fr,on,.5,.3,11)).map(n=>({t:n.startTimeSeconds,d:n.durationSeconds,n:n.pitchMidi,v:n.amplitude}));fr.length=on.length=0;
   await anYield();if(SG.cancel)throw SGCANCEL;
   /* a free tempo: stretch the recording so its beats land on the steady grid the tracks use */
@@ -1966,7 +1966,7 @@ const FAMS={'piano':['Concert Grand','Concert Grand'],'electric piano':['Concert
  'flute/winds':['Flute','Clarinet'],'synth lead':['Saw Lead','Supersaw'],'synth pad':['Polysynth Pad','Polysynth Pad'],'vocals':['Voice Oohs',null],'choir':['Choir Aahs','Choir Aahs']};
 const heardList=L=>{const f=(L?.inst?.overall||[]).filter(x=>x.score>=.25).slice(0,5).map(x=>x.family);if(L?.drums?.present&&!f.includes('drums'))f.push('drums');return f.filter((x,i,a)=>a.indexOf(x)===i).join(', ')};
 const DRUMK={kick:36,snare:38,hhc:42,hho:46,crash:47,ride:42,tomH:45,tomM:43,tomL:41};
-function bandArrange(L,notes,chords,lh,B,q){const fam=(L.inst?.overall||[]).filter(x=>x.score>=.2).map(x=>x.family),has=f=>fam.includes(f),
+function bandArrange(L,notes,chords,lh,B,q,marks=[],bpm=120){const fam=(L.inst?.overall||[]).filter(x=>x.score>=.2).map(x=>x.family),has=f=>fam.includes(f),
   electro=(has('synth lead')||has('synth pad'))&&!has('acoustic guitar')&&!has('distorted guitar')&&!has('strings');
  /* lead: the singer's line if there is one, else the first melodic instrument heard; chords: the first harmonic instrument that is not the lead */
  const melodic=['vocals','sax','brass','flute/winds','synth lead','distorted guitar','electric guitar','strings','piano','electric piano','organ','acoustic guitar'],harmonic=['piano','electric piano','acoustic guitar','electric guitar','distorted guitar','organ','strings','synth pad','synth lead','choir','brass'];
@@ -1974,7 +1974,11 @@ function bandArrange(L,notes,chords,lh,B,q){const fam=(L.inst?.overall||[]).filt
  const lead=FAMS[lf][0],comp=FAMS[cf][1];
  const mel=[];for(const n of notes){if(n.n<55)continue;const l=mel[mel.length-1];if(l&&Math.abs(l.t-n.t)<1e-6)continue;if(l&&l.t+l.d>n.t+1e-6){if(n.n<l.n)continue;l.d=Math.max(.25,n.t-l.t)}mel.push({...n})}
  /* chords played twice a bar, strummed on a guitar */
- const strum=/Guitar/.test(comp),ch=[];for(const c of chords){const e=c.t+c.d;for(let s=c.t;s<e-.2;s+=2){const ord=chords.filter(x=>Math.abs(x.t-c.t)<1e-6).sort((a,b)=>a.n-b.n),j=ord.indexOf(c);const off=strum?j*.03:0;ch.push({t:s+off,n:c.n,v:clamp(c.v*(s===c.t?1:.85),.2,1),d:Math.max(.2,Math.min(2,e-s)-.05-off)})}}
+ const strum=/Guitar/.test(comp),ch=[];
+ /* a guitar part: real strumming patterns from the chord names when the guitar helper is loaded */
+ if(strum&&typeof gtStrum==='function'&&marks.length){try{const end=notes.length?Math.max(...notes.map(n=>n.t+n.d)):marks[marks.length-1].t+8,st=/Overdrive|Distortion/.test(comp)?'rock':bpm<80?'ballad':'pop';
+  ch.push(...gtStrum(marks,{style:st,bpm,sig:4,length:end}).map(n=>({t:n.t,n:n.n,v:clamp(n.v,.05,1),d:Math.max(1/32,n.d)})))}catch(e){console.error(e)}}
+ if(!ch.length)for(const c of chords){const e=c.t+c.d;for(let s=c.t;s<e-.2;s+=2){const ord=chords.filter(x=>Math.abs(x.t-c.t)<1e-6).sort((a,b)=>a.n-b.n),j=ord.indexOf(c);const off=strum?j*.03:0;ch.push({t:s+off,n:c.n,v:clamp(c.v*(s===c.t?1:.85),.2,1),d:Math.max(.2,Math.min(2,e-s)-.05-off)})}}
  /* bass: the lowest note heard at each moment; if the note finder heard too little down there, the chord roots */
  const bass=[];for(const n of notes){if(n.n>52||n.n<28)continue;const l=bass[bass.length-1];if(l&&Math.abs(l.t-n.t)<1e-6){if(n.n<l.n)Object.assign(l,n);continue}if(l&&l.t+l.d>n.t)l.d=Math.max(.25,n.t-l.t);bass.push({...n})}
  const span=Math.max(1,(notes.length?notes[notes.length-1].t:0)/4);let bl=bass;
@@ -2012,7 +2016,7 @@ function songBuild(arr){const L=SG.last;if(!L)return;const an=L.an;if(T.on)stop(
    const r=c.r<5?48+c.r:36+c.r;lh.push({t:s,n:r,v:.7,d:Math.max(.25,e-s-.05)});s=e}});
  const mk=(p,nm,ns,vol,col)=>{const t=mkTrack(fpatch(p),nm);t.notes=ns.slice(0,MAXN);t.vol=vol;t.color=col;return t};let tr,nmel;
  if(arr==='piano'){const h=splitHands(notes);nmel=h.r.length;tr=[mk('Concert Grand','Right hand',h.r,.8,COLORS[0]),mk('Concert Grand','Left hand',h.l,.72,COLORS[1]),mk('Electric Piano','Chords',chords,.45,COLORS[2])];tr[2].mute=true}
- else if(arr==='band'){const bd=bandArrange(L,notes,chords,lh,B,q);nmel=bd.nmel;tr=bd.tr.map(([p,nm,ns,vol],i)=>mk(p,nm,ns,vol,COLORS[i%COLORS.length]));tr.forEach((t,i)=>{if(bd.tr[i][4])t.mute=true})}
+ else if(arr==='band'){const bd=bandArrange(L,notes,chords,lh,B,q,marks,bpm);nmel=bd.nmel;tr=bd.tr.map(([p,nm,ns,vol],i)=>mk(p,nm,ns,vol,COLORS[i%COLORS.length]));tr.forEach((t,i)=>{if(bd.tr[i][4])t.mute=true})}
  else{/* the tune: the highest note at each moment, above G3; a lower note that starts under a held higher one is accompaniment */
   const mel=[];for(const n of notes){if(n.n<55)continue;const l=mel[mel.length-1];if(l&&Math.abs(l.t-n.t)<1e-6)continue;if(l&&l.t+l.d>n.t+1e-6){if(n.n<l.n)continue;l.d=Math.max(.25,n.t-l.t)}mel.push({...n})}nmel=mel.length;
   tr=[mk('Concert Grand','Melody',mel,.7,COLORS[0]),mk('Electric Piano','Chords',chords,.45,COLORS[1]),mk('Concert Grand','Left hand',lh,.5,COLORS[2]),mk('Soft Piano','All notes',notes,.5,COLORS[3])];tr[3].mute=true}
