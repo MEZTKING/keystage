@@ -63,6 +63,7 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
 * **Change key**: Track → Move song up or down a semitone moves every note, chord and recording
   (pitch shifted, length kept). Pitch bend and modulation wheels work on a MIDI keyboard, and
   any knob can follow a knob or slider on it: right-click the knob, then move the control.
+* **Chord and scale finder** (Learn, or Help menu): pick any of 26 chord types or 14 scales on any root to see it on the keys, with its note names, how it is built (1 ♭3 5 ♭7…), inversions, and hear it. It stays open while you play.
 * **MIDI output**: any track can play an external synth or drum machine on its own MIDI channel
   (track menu → MIDI output…), live and in the song, and Keystage can send MIDI clock so hardware
   follows its tempo.

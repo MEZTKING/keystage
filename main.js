@@ -306,6 +306,7 @@ function buildMenu() {
       item('Start screen…', 'start'),
       item('Learn to play…', 'learn'),
       item('Ear training…', 'ear'),
+      item('Chord and scale finder…', 'finder'),
       item('Keyboard shortcuts', 'help', 'F1'),
       { type: 'separator' },
       { label: 'Check for updates…', click: () => checkForUpdates(true) },

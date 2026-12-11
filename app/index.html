@@ -200,6 +200,7 @@ body.rackc .rack .rh{margin-bottom:0}
 .wk.go{background:linear-gradient(#d9fff4,#7fe3c8);box-shadow:inset 0 -6px 0 #3fb894}
 .bk.go{background:linear-gradient(90deg,#1f8f70,#4fd6b0 45%,#1f8f70)}
 .wk.nx{box-shadow:inset 0 -6px 0 #7fe3c8}
+.wk.fd{background:linear-gradient(#ffe9c2,#f2c14e);box-shadow:inset 0 -6px 0 #d9a21e}.bk.fd{background:linear-gradient(90deg,#9a6f0e,#f2c14e 45%,#9a6f0e)}
 .bk.nx{box-shadow:inset 0 -6px 0 #4fd6b0}
 .wk.ok,.bk.ok{background:linear-gradient(#b8f5c9,#57d38c)!important}
 .wk.bad,.bk.bad{background:linear-gradient(#ffc9c4,#e5534b)!important}
@@ -244,7 +245,7 @@ dialog#dmet{width:420px}.metg{display:flex;flex-direction:column;gap:12px}.metg 
 .lead{color:#1b1b1b;font:16px/1.35 Archivo,sans-serif;padding:8px 6px}.lead h1{font-size:26px;margin:4px 0 2px}.lead .meta{opacity:.65;margin-bottom:12px}.lead .dg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}.lead .dg svg{width:84px;height:auto}.lead .lsl{margin:0 0 12px;break-inside:avoid}.lead .lsc{font-weight:700;color:#c2410c;white-space:pre;font-size:15px;min-height:1.2em}.lead .lst{white-space:pre-wrap}.lead .bars{display:grid;grid-template-columns:repeat(4,1fr);border-left:1px solid #999}.lead .bars div{border-right:1px solid #999;padding:6px 8px;font-weight:700;color:#c2410c;min-height:1.6em}
 .cpads{display:flex;gap:12px;align-items:stretch;padding:6px 0 10px;flex-wrap:wrap}.cpk{display:flex;flex-direction:column;gap:6px;justify-content:center}.cpg{display:grid;grid-template-columns:repeat(8,minmax(78px,1fr));gap:8px;flex:1 1 640px}.cpad{background:var(--pn2);border:1px solid var(--ln);border-radius:12px;color:var(--ink);padding:10px 6px;cursor:pointer;touch-action:none;user-select:none;display:flex;flex-direction:column;align-items:center;gap:2px}.cpad b{font-size:18px}.cpad small{opacity:.6;font-size:12px}.cpad.on{background:var(--acc);border-color:var(--acc);color:#fff}.cpad.home{border-color:#6f7b93}
 dialog#dbeat{width:min(900px,calc(100vw - 40px))}.bmbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:6px 0}#dbeat .bmbar input[type=number]{width:64px}#dbeat #bmsw{width:110px}.bmgrid{display:grid;gap:3px;margin:10px 0;background:#1b1d23;padding:8px;border-radius:10px}.bmrow{background:none;border:0;color:var(--mu);text-align:right;padding:0 8px 0 0;font:12px Archivo,sans-serif;cursor:pointer;white-space:nowrap}.bmrow:hover{color:var(--ink)}.bmc{height:22px;border:1px solid var(--ln);border-radius:4px;background:var(--pn2);cursor:pointer;padding:0}.bmc.bt{background:#2a2e38}.bmc.br{margin-left:4px}.bmc.on{background:var(--acc);border-color:var(--acc);opacity:.8}.bmc.ac{background:var(--acc);border-color:#fff}.bmc.so{background:var(--acc);border-color:var(--acc);opacity:.4}.bmc.now{box-shadow:inset 0 0 0 2px var(--ice)}
-dialog#dmo{width:480px}dialog#dsec{width:460px}.secq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}#secn{width:100%;box-sizing:border-box}.lead .lsh{font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:12px;color:#555;margin:16px 0 4px}
+dialog#dmo{width:480px}.fdroots{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:10px 0}.fdroots .sb{padding:6px 0}.fdtypes{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}.fdroots .sb.on,.fdtypes .sb.on,#dfind .seg .sb.on{background:var(--acc);border-color:var(--acc);color:#fff}.fdinfo{background:var(--pn2);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums}.fdinfo b{font-size:20px}.fdl{display:inline-block;width:84px;opacity:.6;font-size:13px}#fdnotes,#fddeg{white-space:pre}dialog#dsec{width:460px}.secq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}#secn{width:100%;box-sizing:border-box}.lead .lsh{font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:12px;color:#555;margin:16px 0 4px}
 .lprog .lpt{white-space:nowrap;font-size:13px}
 #sgwork .lprog{margin:6px 0 10px}#sgbar{width:0;transition:width .2s}
 .sgsum{font-size:16px;font-weight:600;margin:0 0 10px}
@@ -506,6 +507,16 @@ body.stage .kb{flex:1 1 auto}
     <p class="note">A track on a MIDI channel plays the external instrument instead of a Keystage sound, live and in the song. Exported audio files only contain Keystage sounds.</p>
   </div>
 </dialog>
+<dialog id="dfind" class="eard" aria-labelledby="fdh">
+  <div class="dh"><h2 id="fdh">Chord and scale finder</h2><button class="sb" data-close>Close</button></div>
+  <div class="db">
+    <div class="earbar"><div class="seg" role="group" aria-label="Show"><button class="sb" data-fm="chd">Chords</button><button class="sb" data-fm="scl">Scales</button></div><span class="sp"></span><label class="st" id="fdinvl">Voicing <select id="fdinv"></select></label><button class="tb" id="fdplay">Play</button></div>
+    <div class="fdroots" id="fdroots"></div>
+    <div class="fdtypes" id="fdtypes"></div>
+    <div class="fdinfo"><b id="fdname"></b><div><span class="fdl">Notes</span> <span id="fdnotes"></span></div><div><span class="fdl">Built from</span> <span id="fddeg"></span></div></div>
+    <p class="note">The keys light up on the keyboard below. Play along while this stays open.</p>
+  </div>
+</dialog>
 <dialog id="dsec" aria-labelledby="sech">
   <div class="dh"><h2 id="sech">New section</h2><button class="sb" data-close>Cancel</button></div>
   <form class="db" id="secf"><div class="secq" id="secq"><button type="button" class="sb" data-sn="Intro">Intro</button><button type="button" class="sb" data-sn="Verse">Verse</button><button type="button" class="sb" data-sn="Pre-chorus">Pre-chorus</button><button type="button" class="sb" data-sn="Chorus">Chorus</button><button type="button" class="sb" data-sn="Bridge">Bridge</button><button type="button" class="sb" data-sn="Solo">Solo</button><button type="button" class="sb" data-sn="Outro">Outro</button></div>
@@ -527,6 +538,7 @@ body.stage .kb{flex:1 1 auto}
   <div class="db">
     <p class="note">Short lessons, in order. The keys to play light up on the keyboard, with the computer key for each; the mouse and a MIDI keyboard work too. Earn up to three stars in each lesson, first by learning the notes at your own pace, then by playing them in time.</p>
     <fieldset class="lsongf"><legend>Learn any song</legend><p class="note">Open a song you have as an audio file (MP3, M4A, WAV, FLAC or OGG). Keystage finds its tempo, key, chords and tune, writes them out as tracks you can practise, and keeps the recording to play along with.</p><button class="tb pri" id="lsong">Open a song…</button><input type="file" id="sfile" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" hidden><input type="file" id="aifile" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" hidden></fieldset>
+    <fieldset class="lsongf"><legend>Chord and scale finder</legend><p class="note">Pick any chord or scale to see it on the keys, with its notes and how they are built, and hear it.</p><button class="tb" id="lfindb">Open the finder</button></fieldset>
     <fieldset class="lsongf"><legend>Train your ear</legend><p class="note">Hear two notes and name the gap between them, tell major chords from minor ones and more, or play back a short tune after hearing it. A good ear makes everything else easier.</p><button class="tb" id="learb">Ear training</button></fieldset>
     <div class="lprog" id="lprog"></div>
     <div id="lpath"></div>
