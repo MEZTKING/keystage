@@ -620,7 +620,7 @@ function light(n,d){const c=(lit.get(n)||0)+d;if(c>0)lit.set(n,c);else lit.delet
 function scaleSet(){const sc=SCALES[S.perf.scale];if(!sc)return null;const r=NAMES.indexOf(S.perf.root);return new Set(sc.map(x=>(x+r)%12))}
 function expand(n){const ss=scaleSet();if(ss&&S.perf.snap==='on'){let k=0;while(!ss.has(((n-k)%12+12)%12)&&k<12)k++;n-=k}
  return CHORDS[S.perf.chord].map(x=>n+x).filter(x=>x>=0&&x<=127)}
-function press(id,n,vel,raw){audio();if(held.has(id))return;if(!raw)n+=S.perf.trans;const tr=cur();if(!tr)return;if(LS.on)lsDown(id,n);
+function press(id,n,vel,raw){audio();if(held.has(id))return;PS.last=Date.now();if(!raw)n+=S.perf.trans;const tr=cur();if(!tr)return;if(LS.on)lsDown(id,n);
  const sm=S.perf.split,o2=12*S.perf.sp2o;
  if(sm==='split'&&n<splitAt()){held.set(id,{list:[liveOn(L2(),clamp(n+o2,0,127),vel,n)]});downN.set(id,{n:[n],left:true});bandHear();return}
  const notes=expand(n);downN.set(id,{n:notes,left:false});const lay=sm==='layer'?notes.map(m=>liveOn(L2(),clamp(m+o2,0,127),vel,null)):[];
@@ -1518,8 +1518,15 @@ $('#llisten').onclick=e=>{e.currentTarget.blur();lessonListen()};
 $('#lrestart').onclick=e=>{e.currentTarget.blur();if(LS.mode==='free'&&LS.les.band&&!BAND.on)bandToggle(true);lessonReset()};
 $('#lexit').onclick=e=>{e.currentTarget.blur();lessonExit()};
 /* the lesson list */
+/* practice time: counted in 15-second steps while a lesson is open and you have played in the last half minute */
+const PSK='keystage-practice',PS={last:0,d:(()=>{try{const o=JSON.parse(localStorage.getItem(PSK)||'{}');return isObj(o)?o:{}}catch{return{}}})()};
+const dayKey=(t=new Date())=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+setInterval(()=>{if(!LS.on||Date.now()-PS.last>30000)return;const k=dayKey();PS.d[k]=(+PS.d[k]||0)+15;const ks=Object.keys(PS.d).sort();while(ks.length>400)delete PS.d[ks.shift()];try{localStorage.setItem(PSK,JSON.stringify(PS.d))}catch{}},15000);
+function practiceLine(){const day=k=>+PS.d[k]||0,t=new Date(),m=s=>Math.round(s/60);let streak=0;for(let i=0;i<400;i++){const d=new Date(t);d.setDate(t.getDate()-i);if(day(dayKey(d))>=60)streak++;else if(i>0)break}
+ let wk=0;for(let i=0;i<7;i++){const d=new Date(t);d.setDate(t.getDate()-i);wk+=day(dayKey(d))}const today=day(dayKey(t));
+ return`Today ${m(today)} min · this week ${m(wk)} min`+(streak>1?` · ${streak}-day streak`:streak===1&&today>=60?' · keep it going tomorrow':'')}
 function openLearn(){const done=LALL.filter(l=>best(l.id)>0).length,next=LALL.find(l=>!best(l.id));
- $('#lprog').innerHTML=`<b>${done} of ${LALL.length}</b> lessons done<span class="bar"><i style="width:${Math.round(100*done/LALL.length)}%"></i></span>`;
+ $('#lprog').innerHTML=`<b>${done} of ${LALL.length}</b> lessons done<span class="bar"><i style="width:${Math.round(100*done/LALL.length)}%"></i></span><small class="lpt">${practiceLine()}</small>`;
  $('#lpath').innerHTML=UNITS.map((u,ui)=>`<section class="unit"><h3><span>${ui+1}</span>${esc(u.t)}</h3><p>${esc(u.d)}</p><div class="lcards">`+u.ls.map(l=>{const b=best(l.id),tm=LP[l.id]?.t;
   return`<button class="lcard${l===next?' nxt':''}${b?' dn':''}" data-id="${l.id}"><b>${esc(l.t)}</b><small>${l===next?'Up next':b?stars(b)+(tm?' · in time':''):l.kind==='free'?'Free play':l.m==='time'?'In time':/\+/.test(l.n)?'Chords':'Notes'}</small></button>`}).join('')+'</div></section>').join('');
  const mel=S.tracks.filter(t=>t.patch.engine!=='drums'&&t.notes.length),hands=handPair();$('#lptr').innerHTML=mel.length?(hands?`<option value="both">Both hands (${hands[0].notes.length+hands[1].notes.length} notes)</option>`:'')+mel.map(t=>`<option value="${t.id}">${esc(t.name)} (${t.notes.length} notes)</option>`).join(''):'<option value="">No tracks with notes yet</option>';
