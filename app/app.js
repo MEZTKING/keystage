@@ -896,9 +896,10 @@ $('#addt').onclick=()=>{pushUndo();const t=mkTrack(cur()?.patch.engine==='drums'
 
 /* ---------- piano roll ---------- */
 const R={ppb:46,x0:0,top:86,rowH:14,ghost:true,grid:.25,snap:true,sel:new Set(),drag:null,manual:0};
-const VIEWK='keystage-view';try{const v=JSON.parse(localStorage.getItem(VIEWK)||'{}');if(isObj(v)){R.ppb=nf(v.ppb,46,6,400);R.rowH=Math.round(nf(v.rowH,14,6,28));R.ghost=v.ghost!==false;R.snap=v.snap!==false;if([1,.5,.25,.125,1/3,1/6].some(g=>Math.abs(g-v.grid)<1e-6))R.grid=v.grid;if([0,.15,.25,1/3].some(s=>Math.abs(s-v.swing)<1e-6))R.swing=v.swing}}catch{}
-let vwT;const saveView=()=>{clearTimeout(vwT);vwT=setTimeout(()=>{try{localStorage.setItem(VIEWK,JSON.stringify({ppb:R.ppb,rowH:R.rowH,ghost:R.ghost,snap:R.snap,grid:R.grid,swing:R.swing}))}catch{}},400)};
-const clampTop=()=>{R.top=clamp(R.top,Math.min(127,Math.ceil((rollH-RH)/R.rowH)),127)};
+const VIEWK='keystage-view';try{const v=JSON.parse(localStorage.getItem(VIEWK)||'{}');if(isObj(v)){R.ppb=nf(v.ppb,46,6,400);R.rowH=Math.round(nf(v.rowH,14,6,28));R.ghost=v.ghost!==false;R.vel=v.vel===true;R.snap=v.snap!==false;if([1,.5,.25,.125,1/3,1/6].some(g=>Math.abs(g-v.grid)<1e-6))R.grid=v.grid;if([0,.15,.25,1/3].some(s=>Math.abs(s-v.swing)<1e-6))R.swing=v.swing}}catch{}
+let vwT;const saveView=()=>{clearTimeout(vwT);vwT=setTimeout(()=>{try{localStorage.setItem(VIEWK,JSON.stringify({ppb:R.ppb,rowH:R.rowH,ghost:R.ghost,vel:!!R.vel,snap:R.snap,grid:R.grid,swing:R.swing}))}catch{}},400)};
+const VLH=72,laneOn=()=>R.vel&&!(S.vsel>=0&&S.vox[S.vsel]),noteH=()=>rollH-(laneOn()?VLH:0);
+const clampTop=()=>{R.top=clamp(R.top,Math.min(127,Math.ceil((noteH()-RH)/R.rowH)),127)};
 const KW=46,RH=26;const cv=$('#roll'),g=cv.getContext('2d');
 const xOf=b=>KW+(b-R.x0)*R.ppb,bOf=x=>(x-KW)/R.ppb+R.x0,yOf=n=>RH+(R.top-n)*R.rowH,nOf=y=>R.top-Math.floor((y-RH)/R.rowH);
 const snapB=(b,f=Math.floor)=>R.snap?f(b/R.grid+1e-6)*R.grid:b;
@@ -919,7 +920,13 @@ function drawRoll(){const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.c
  rulerChords(W);
  g.fillStyle='#0f1014';g.fillRect(0,RH,KW,H);for(let n=R.top;n>=lowN;n--){const y=yOf(n);g.fillStyle=isBlack(n)?'#26272d':'#e9e4d8';g.fillRect(0,y,isBlack(n)?KW*.62:KW-2,R.rowH-1);if(n%12===0&&R.rowH>=10){g.fillStyle='#4a463e';g.fillText(nn(n),4,y+R.rowH/2)}}
  if(tr.patch.engine==='drums'&&R.rowH>=12){g.fillStyle='rgba(238,237,232,.55)';for(let n=R.top;n>=lowN;n--)if(n>=36&&n<=47)g.fillText(DRUMN[n%12],KW+4+0,yOf(n)+R.rowH/2)}
+ if(laneOn())drawLane(tr,W,H);
  const ph=T.on&&A.ctx?beatAt(A.ctx.currentTime):S.head;if(ph>=0){const x=xOf(ph);if(x>=KW){g.fillStyle='#ff5a36';g.fillRect(Math.round(x),0,2,H)}}}
+/* the velocity lane: a stem per note, as tall as it plays loud */
+function drawLane(tr,W,H){const y0=H-VLH;g.fillStyle='#0f1014';g.fillRect(0,y0,W,VLH);g.fillStyle='#2b2f38';g.fillRect(0,y0,W,1);g.fillStyle='#a3a6b0';g.font='11px Archivo,sans-serif';g.fillText('Velocity',6,y0+12);g.font='13px Archivo,sans-serif';
+ for(const n of tr.notes){const x=xOf(n.t);if(x<KW-2||x>W)continue;const h=Math.max(2,(VLH-10)*n.v),sel=R.sel.has(n);g.fillStyle=sel?'#fff':tr.color;g.globalAlpha=sel?1:.85;g.fillRect(Math.round(x),H-4-h,2,h);g.fillRect(Math.round(x)-2,H-4-h,6,3);g.globalAlpha=1}}
+function laneSet(d,x,y){const tr=cur(),v=clamp((rollH-4-y)/(VLH-10),.02,1),a=Math.min(d.px,x)-3,b=Math.max(d.px,x)+3;d.px=x;let hit=0;
+ for(const n of tr.notes){if(d.only&&!R.sel.has(n))continue;const nx=xOf(n.t);if(nx>=a&&nx<=b){if(!d.moved){pushUndo();d.moved=true}n.v=v;hit++}}if(hit){$('#nvel').value=Math.round(v*127);drawRoll()}}
 function rulerChords(W){if(!S.chords.length)return;g.font='600 11px Archivo,sans-serif';g.fillStyle='#f2c14e';let lastX=-1e9;for(const c of S.chords){const x=xOf(c.t)+(Math.abs(c.t/S.sig-Math.round(c.t/S.sig))<1e-6?22:3);if(x<KW||x>W)continue;if(x<lastX+4)continue;g.fillText(c.n,x,19);lastX=x+g.measureText(c.n).width}g.font='13px Archivo,sans-serif'}
 const cleanMarks=a=>Array.isArray(a)?a.filter(c=>isObj(c)&&typeof c.n==='string').slice(0,5000).map(c=>({t:nf(c.t,0,0,MAXB),n:c.n.slice(0,12)})):[];
 function hit(x,y){const tr=cur(),n=nOf(y);for(let i=tr.notes.length-1;i>=0;i--){const o=tr.notes[i];if(o.n===n){const x0=xOf(o.t),x1=x0+Math.max(3,o.d*R.ppb-1);if(x>=x0&&x<=x1)return{note:o,edge:x>x1-7&&o.d*R.ppb>14}}}return null}
@@ -928,6 +935,7 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;unfocus();
  if(y<RH){if(e.button!==0)return;cv.setPointerCapture(e.pointerId);const b=Math.max(0,bOf(x));if(e.shiftKey){const s=Math.floor(b/S.sig)*S.sig;R.drag={mode:'loop',s};pushUndo();S.loop={on:true,a:s,b:s+S.sig};ui()}else{R.drag={mode:'seek',b};if(T.on){S.head=b;updPos(b)}else seek(b)}drawRoll();return}
  if(S.vsel>=0&&S.vox[S.vsel])return voxDown(e,x,y);
+ if(laneOn()&&y>=rollH-VLH){if(e.button!==0)return;cv.setPointerCapture(e.pointerId);R.drag={mode:'vel',px:x,moved:false,only:R.sel.size>0};laneSet(R.drag,x,y);return}
  if(x<KW){if(e.button!==0)return;cv.setPointerCapture(e.pointerId);const n=clamp(nOf(y),0,127);R.drag={mode:'key'};press('roll',n,.8,true);return}
  const h=hit(x,y),tr=cur();
  if(h&&e.button===2){pushUndo();tr.notes.splice(tr.notes.indexOf(h.note),1);R.sel.delete(h.note);drawRoll();renderTracks();save();return}
@@ -941,6 +949,7 @@ cv.addEventListener('pointermove',e=>{const d=R.drag;if(!d)return;const r=cv.get
  if(d.mode==='seek'){d.b=Math.max(0,bOf(x));if(T.on){S.head=d.b;updPos(d.b)}else seek(d.b);return}
  if(d.mode==='loop'){const b=Math.max(0,bOf(x)),e2=Math.ceil(b/S.sig)*S.sig;S.loop.a=Math.min(d.s,Math.floor(b/S.sig)*S.sig);S.loop.b=Math.max(d.s+S.sig,e2);drawRoll();return}
  if(d.mode==='box'){d.x1=x;d.y1=y;drawRoll();return}
+ if(d.mode==='vel')return laneSet(d,x,y);
  if(d.mode==='vclip')return voxMove(d,x,e);
  if(d.mode==='move'||d.mode==='size'){let db=bOf(x)-d.bx;if(R.snap&&!e.altKey)db=Math.round(db/R.grid)*R.grid;let dn=d.mode==='move'?Math.round((d.y-y)/R.rowH):0;if(d.mode==='move'){db=Math.max(db,-d.minT);dn=clamp(dn,-d.minP,127-d.maxP)}
   if(!d.moved&&(Math.abs(db)>1e-6||dn)){pushUndo();d.moved=true}if(!d.moved)return;
@@ -951,25 +960,26 @@ const rollUp=e=>{const d=R.drag;if(!d)return;R.drag=null;if(d.mode==='key')relea
  if(d.mode==='box'){const b0=bOf(Math.min(d.x0,d.x1)),b1=bOf(Math.max(d.x0,d.x1)),n0=nOf(Math.max(d.y0,d.y1)),n1=nOf(Math.min(d.y0,d.y1));if(Math.abs(d.x1-d.x0)>3||Math.abs(d.y1-d.y0)>3)cur().notes.forEach(n=>{if(n.t+n.d>b0&&n.t<b1&&n.n>=n0&&n.n<=n1)R.sel.add(n)})}
  if(d.moved||d.mode==='loop'){save();ui()}drawRoll()};
 cv.addEventListener('pointerup',rollUp);cv.addEventListener('pointercancel',rollUp);
-cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(S.vsel>=0||y<RH||x<KW||hit(x,y)||nOf(y)<0||nOf(y)>127)return;
+cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(S.vsel>=0||y<RH||x<KW||(laneOn()&&y>=rollH-VLH)||hit(x,y)||nOf(y)<0||nOf(y)>127)return;
  pushUndo();const n={t:Math.max(0,snapB(bOf(x))),n:clamp(nOf(y),0,127),v:+$('#nvel').value/127,d:R.snap?R.grid:.25};cur().notes.push(n);R.sel=new Set([n]);prevN(n.n,n.v);drawRoll();renderTracks();save()});
 cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),x=e.clientX-r.left;
  if(e.altKey){R.rowH=clamp(R.rowH+(e.deltaY<0?1:-1),6,28);clampTop();saveView()}
  else if(e.ctrlKey||e.metaKey){const b=bOf(x);R.ppb=clamp(R.ppb*Math.exp(-e.deltaY*.002),6,400);R.x0=Math.max(0,b-(x-KW)/R.ppb);R.manual=performance.now();saveView()}
  else if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){R.x0=Math.max(0,R.x0+(e.deltaX||e.deltaY)/R.ppb);R.manual=performance.now()}
- else if(S.vsel<0){R.acc=(R.acc||0)+e.deltaY/R.rowH;const s=Math.trunc(R.acc);if(s){R.acc-=s;R.top=clamp(R.top-s,Math.min(127,Math.ceil((rollH-RH)/R.rowH)),127)}}drawRoll()},{passive:false});
+ else if(S.vsel<0){R.acc=(R.acc||0)+e.deltaY/R.rowH;const s=Math.trunc(R.acc);if(s){R.acc-=s;R.top=clamp(R.top-s,Math.min(127,Math.ceil((noteH()-RH)/R.rowH)),127)}}drawRoll()},{passive:false});
 function seek(b){b=Math.max(0,b);S.head=b;if(T.on){const wasRec=T.rec;stop();T.rec=wasRec;S.head=b;play(false);ui()}updPos(b);drawRoll()}
-function fitRoll(){const tr=cur();if(!tr||!tr.notes.length)return;let lo=127,hi=0;tr.notes.forEach(n=>{lo=Math.min(lo,n.n);hi=Math.max(hi,n.n)});R.rowH=clamp(Math.floor((rollH-RH)/(hi-lo+4)),8,16);const rows=Math.floor((rollH-RH)/R.rowH);R.top=clamp(Math.max(hi+2,Math.round((lo+hi)/2+rows/2)),Math.min(127,rows),127)}
+function fitRoll(){const tr=cur();if(!tr||!tr.notes.length)return;let lo=127,hi=0;tr.notes.forEach(n=>{lo=Math.min(lo,n.n);hi=Math.max(hi,n.n)});R.rowH=clamp(Math.floor((noteH()-RH)/(hi-lo+4)),8,16);const rows=Math.floor((noteH()-RH)/R.rowH);R.top=clamp(Math.max(hi+2,Math.round((lo+hi)/2+rows/2)),Math.min(127,rows),127)}
 function delSel(){if(S.vsel>=0&&R.vc)return voxDelClip();if(!R.sel.size)return;pushUndo();const tr=cur();tr.notes=tr.notes.filter(n=>!R.sel.has(n));R.sel.clear();drawRoll();renderTracks();save()}
 function dupSel(){const tr=cur(),sel=[...R.sel];if(!sel.length)return toast('Select notes to duplicate');pushUndo();const a=Math.min(...sel.map(n=>n.t)),b=Math.max(...sel.map(n=>n.t+n.d)),len=Math.ceil((b-a)/R.grid-1e-6)*R.grid;
  const cp=sel.map(n=>({...n,t:n.t+len}));tr.notes.push(...cp);R.sel=new Set(cp);drawRoll();renderTracks();save()}
 const gridVal=v=>{const m=/^(\d+)\/(\d+)$/.exec(v);return m?m[1]/m[2]:+v};
-function viewUI(){$('#snap').classList.toggle('on',R.snap);$('#snap').setAttribute('aria-pressed',R.snap);$('#ghost').classList.toggle('on',R.ghost);$('#ghost').setAttribute('aria-pressed',R.ghost);
+function viewUI(){$('#snap').classList.toggle('on',R.snap);$('#snap').setAttribute('aria-pressed',R.snap);$('#ghost').classList.toggle('on',R.ghost);$('#vlane').classList.toggle('on',!!R.vel);$('#vlane').setAttribute('aria-pressed',!!R.vel);$('.rollbox .hint').style.display=R.vel?'none':'';$('#ghost').setAttribute('aria-pressed',R.ghost);
  const o=[...$('#grid').options].find(o=>Math.abs(gridVal(o.value)-R.grid)<1e-6);if(o)$('#grid').value=o.value;
  const so=[...$('#swing').options].find(o=>Math.abs(gridVal(o.value)-(R.swing||0))<1e-6);if(so)$('#swing').value=so.value}
 $('#grid').onchange=e=>{R.grid=gridVal(e.target.value);saveView();drawRoll()};
 $('#snap').onclick=()=>{R.snap=!R.snap;viewUI();saveView()};
 $('#ghost').onclick=()=>{R.ghost=!R.ghost;viewUI();saveView();drawRoll()};
+$('#vlane').onclick=()=>{R.vel=!R.vel;viewUI();saveView();clampTop();drawRoll()};
 viewUI();
 $('#qz').onclick=()=>{const tr=cur(),list=R.sel.size?[...R.sel]:tr.notes;if(!list.length)return;pushUndo();const sw=R.grid<=.5?R.swing||0:0;list.forEach(n=>{const e=n.t+n.d,k=Math.round(n.t/R.grid);n.t=k*R.grid;n.d=Math.max(R.grid,Math.round(e/R.grid)*R.grid-n.t);if(sw&&k%2){n.t+=R.grid*sw;n.d=Math.max(R.grid*(1-sw),n.d-R.grid*sw)}});drawRoll();save();toast('Quantized '+list.length+' notes to the grid'+(sw?' with swing':''),true)};
 $('#dup').onclick=dupSel;
