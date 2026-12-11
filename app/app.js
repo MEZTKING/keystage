@@ -117,9 +117,9 @@ const FXS=[
 const CHORDS={'Off':[0],'Major':[0,4,7],'Minor':[0,3,7],'7th':[0,4,7,10],'Major 7th':[0,4,7,11],'Minor 7th':[0,3,7,10],'Sus2':[0,2,7],'Sus4':[0,5,7],'Add9':[0,4,7,14],'Diminished':[0,3,6],'Power':[0,7,12],'Octave':[0,12]};
 const SCALES={'Off':null,'Major':[0,2,4,5,7,9,11],'Natural minor':[0,2,3,5,7,8,10],'Harmonic minor':[0,2,3,5,7,8,11],'Dorian':[0,2,3,5,7,9,10],'Mixolydian':[0,2,4,5,7,9,10],'Major pentatonic':[0,2,4,7,9],'Minor pentatonic':[0,3,5,7,10],'Blues':[0,3,5,6,7,10]};
 const ARPR={'1/4':1,'1/8':.5,'1/16':.25,'1/32':.125,'1/8 triplet':1/3,'1/16 triplet':1/6};
-const PERFDEF={trans:0,bendr:2,mvel:'position',chord:'Off',arp:'Off',arpR:'1/16',arpO:1,arpG:.6,root:'C',scale:'Off',snap:'off',poly:48,recq:'off',recm:'add',split:'off',sp2n:'Synth Bass',spAt:0,sp2o:0};
+const PERFDEF={trans:0,bendr:2,mvel:'position',chord:'Off',arp:'Off',arpR:'1/16',arpO:1,arpG:.6,root:'C',scale:'Off',snap:'off',poly:48,recq:'off',recm:'add',knames:'C only',split:'off',sp2n:'Synth Bass',spAt:0,sp2o:0};
 const PERF=[
- ['Keyboard',[['trans','Transpose',-12,12,0,{u:'st',st:1}],['bendr','Bend range',1,12,2,{u:'st',st:1}],['mvel','Mouse velocity',['position','fixed'],null,'position',{}],['poly','Polyphony',4,96,48,{st:1}]]],
+ ['Keyboard',[['trans','Transpose',-12,12,0,{u:'st',st:1}],['bendr','Bend range',1,12,2,{u:'st',st:1}],['mvel','Mouse velocity',['position','fixed'],null,'position',{}],['poly','Polyphony',4,96,48,{st:1}],['knames','Note names on keys',['C only','all keys'],null,'C only',{}]]],
  ['Chords',[['chord','Chord',Object.keys(CHORDS),null,'Off',{}]]],
  ['Arpeggiator',[['arp','Mode',['Off','Up','Down','Up and down','Random','As played'],null,'Off',{}],['arpR','Rate',Object.keys(ARPR),null,'1/16',{}],['arpO','Octaves',1,4,1,{st:1}],['arpG','Gate',.1,1,.6,{u:'%'}]]],
  ['Scale guide',[['root','Root',NAMES,null,'C',{}],['scale','Scale',Object.keys(SCALES),null,'Off',{}],['snap','Snap to scale',['off','on'],null,'off',{}]]],
@@ -857,7 +857,7 @@ function renderRack(){const tr=cur();if(!tr)return;$('#rtitle').textContent=S.ta
   const up=userPresets();$('#upre').innerHTML='<option value="">My presets ('+up.length+')</option>'+up.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('');
   panel($('#groups'),SND,tr.patch,ENGL[tr.patch.engine],onPatch)}
  else if(S.tab==='fx')panel($('#groups'),FXS,S.fx,null,()=>{A.mix&&A.mix.update(S.fx);mvolUI();save()});
- else panel($('#groups'),PERF,S.perf,null,k=>{if(k==='root'||k==='scale')keyLabels(false);renderModes();save()},false);if(S.tab==='play')liveGroups($('#groups'));
+ else panel($('#groups'),PERF,S.perf,null,k=>{if(k==='root'||k==='scale'||k==='knames')keyLabels(false);renderModes();save()},false);if(S.tab==='play')liveGroups($('#groups'));
  if(S.tab==='sound'){const i=userPresets().findIndex(p=>p.name===lastPreset);$('#upre').value=i>=0?String(i):''}}
 let lastPreset=null;
 function loadPatch(p){if(p.engine==='grand')grandLoad();gmNeed(p);pushUndo();const tr=cur(),wasDrum=tr.patch.engine==='drums';tr.patch=cleanPatch(structuredClone(p));if(FACTORY.some(f=>f.name===tr.name)||/^Track \d+$/.test(tr.name))tr.name=tr.patch.name;applyBus(tr);renderAll();save();if(wasDrum!==(tr.patch.engine==='drums'))keyLabels()}
@@ -869,10 +869,10 @@ const UP=['KeyQ','Digit2','KeyW','Digit3','KeyE','KeyR','Digit5','KeyT','Digit6'
 const LOWC='Z S X D C V G B H N J M , L . ; /'.split(' '),UPC='Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P [ = ]'.split(' ');
 const baseNote=()=>12*(S.oct+1);
 function buildKeys(){let h='',wi=0;for(let n=21;n<=108;n++){if(!isBlack(n)){h+=`<div class="wk" data-n="${n}" style="left:calc(var(--wk)*${wi})"><span class="nm"></span><span class="lab"></span></div>`;wi++}
- else h+=`<div class="bk" data-n="${n}" style="left:calc(var(--wk)*${wi} - var(--bw)/2)"><span class="lab"></span></div>`}
+ else h+=`<div class="bk" data-n="${n}" style="left:calc(var(--wk)*${wi} - var(--bw)/2)"><span class="nm"></span><span class="lab"></span></div>`}
  const k=$('#keys');k.style.width=`calc(var(--wk)*${wi})`;k.innerHTML=h;k.querySelectorAll('[data-n]').forEach(e=>KEYEL[+e.dataset.n]=e)}
 function keyLabels(scroll=true){splitMark();const b=baseNote(),ss=scaleSet(),dr=cur()?.patch.engine==='drums';
- for(let n=21;n<=108;n++){const e=KEYEL[n];e.querySelector('.lab').textContent='';e.classList.remove('mp');e.classList.toggle('sc',!!ss&&ss.has(n%12));const nm=e.querySelector('.nm');if(nm)nm.textContent=n%12===0?nn(n):'';e.title=dr?DRUMN[n%12]:nn(n)}
+ for(let n=21;n<=108;n++){const e=KEYEL[n];e.querySelector('.lab').textContent='';e.classList.remove('mp');e.classList.toggle('sc',!!ss&&ss.has(n%12));const nm=e.querySelector('.nm');if(nm)nm.textContent=n%12===0?nn(n):S.perf.knames==='all keys'?NAMES[n%12]:'';e.title=dr?DRUMN[n%12]:nn(n)}
  LOWC.forEach((c,i)=>{const e=KEYEL[b+i];if(e&&!(LS.on&&i>=12)){e.querySelector('.lab').textContent=c;e.classList.add('mp')}});
  UPC.forEach((c,i)=>{const e=KEYEL[b+12+i];if(e&&!e.querySelector('.lab').textContent){e.querySelector('.lab').textContent=c;e.classList.add('mp')}});
  $('#octv').textContent=nn(b)+'–'+nn(b+31);$('#velv').textContent=S.vel;
