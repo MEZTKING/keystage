@@ -270,6 +270,7 @@ function buildMenu() {
       { type: 'separator' },
       item('Import audio onto a track…', 'importaudio'),
       item('Lyrics…', 'lyrics'),
+      item('Beat maker…', 'beat', 'CmdOrCtrl+Shift+B'),
       { type: 'separator' },
       item('Move song up a semitone', 'keyup'),
       item('Move song down a semitone', 'keydown'),

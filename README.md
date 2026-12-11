@@ -49,6 +49,7 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
 * **Chord pads**: eight big pads with the chords of any major or minor key (with 7ths if you like),
   voiced smoothly from one to the next. Click and hold to play; they record like keys.
 * **Capture** (Ctrl+Shift+R): forgot to press record? Capture turns what you just played into a new
+* **Beat maker** (Ctrl+Shift+B): a drum step grid with twelve grooves to start from (rock, funk, hip hop, bossa nova and more), swing, accents, automatic fills every 4 or 8 bars and a crash at each new section. It writes the beat into your drum track for the bars you choose.
   track, on the beat if the song was playing.
 * **Arranging**: right-click the ruler above the piano roll (or use the Edit menu) to insert an
   empty bar, repeat the looped bars or delete them, in every track, chord, lyric and recording at once.
