@@ -264,6 +264,9 @@ function buildMenu() {
       item('Add vocal track', 'addvocal'),
       item('Duplicate track', 'duptrack'),
       { type: 'separator' },
+      item('Move song up a semitone', 'keyup'),
+      item('Move song down a semitone', 'keydown'),
+      { type: 'separator' },
       item('Sound panel', 'tab-sound'),
       item('Effects panel', 'tab-fx'),
       item('Play options panel', 'tab-play')

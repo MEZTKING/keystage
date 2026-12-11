@@ -117,9 +117,9 @@ const FXS=[
 const CHORDS={'Off':[0],'Major':[0,4,7],'Minor':[0,3,7],'7th':[0,4,7,10],'Major 7th':[0,4,7,11],'Minor 7th':[0,3,7,10],'Sus2':[0,2,7],'Sus4':[0,5,7],'Add9':[0,4,7,14],'Diminished':[0,3,6],'Power':[0,7,12],'Octave':[0,12]};
 const SCALES={'Off':null,'Major':[0,2,4,5,7,9,11],'Natural minor':[0,2,3,5,7,8,10],'Harmonic minor':[0,2,3,5,7,8,11],'Dorian':[0,2,3,5,7,9,10],'Mixolydian':[0,2,4,5,7,9,10],'Major pentatonic':[0,2,4,7,9],'Minor pentatonic':[0,3,5,7,10],'Blues':[0,3,5,6,7,10]};
 const ARPR={'1/4':1,'1/8':.5,'1/16':.25,'1/32':.125,'1/8 triplet':1/3,'1/16 triplet':1/6};
-const PERFDEF={trans:0,mvel:'position',chord:'Off',arp:'Off',arpR:'1/16',arpO:1,arpG:.6,root:'C',scale:'Off',snap:'off',poly:48,recq:'off',split:'off',sp2n:'Synth Bass',spAt:0,sp2o:0};
+const PERFDEF={trans:0,bendr:2,mvel:'position',chord:'Off',arp:'Off',arpR:'1/16',arpO:1,arpG:.6,root:'C',scale:'Off',snap:'off',poly:48,recq:'off',split:'off',sp2n:'Synth Bass',spAt:0,sp2o:0};
 const PERF=[
- ['Keyboard',[['trans','Transpose',-12,12,0,{u:'st',st:1}],['mvel','Mouse velocity',['position','fixed'],null,'position',{}],['poly','Polyphony',4,96,48,{st:1}]]],
+ ['Keyboard',[['trans','Transpose',-12,12,0,{u:'st',st:1}],['bendr','Bend range',1,12,2,{u:'st',st:1}],['mvel','Mouse velocity',['position','fixed'],null,'position',{}],['poly','Polyphony',4,96,48,{st:1}]]],
  ['Chords',[['chord','Chord',Object.keys(CHORDS),null,'Off',{}]]],
  ['Arpeggiator',[['arp','Mode',['Off','Up','Down','Up and down','Random','As played'],null,'Off',{}],['arpR','Rate',Object.keys(ARPR),null,'1/16',{}],['arpO','Octaves',1,4,1,{st:1}],['arpG','Gate',.1,1,.6,{u:'%'}]]],
  ['Scale guide',[['root','Root',NAMES,null,'C',{}],['scale','Scale',Object.keys(SCALES),null,'Off',{}],['snap','Snap to scale',['off','on'],null,'off',{}]]],
@@ -164,7 +164,7 @@ class Voice{
   let pan=p.pan||0;if(p.engine==='piano'||p.engine==='pluck'||p.engine==='grand')pan+=p.width*clamp((n-64)/40,-1,1)*.7;this.out.pan.value=clamp(pan,-1,1);
   this.amp.connect(this.out);this.out.connect(out)}
  osc(type,f,dest){const o=this.ctx.createOscillator();if(typeof type==='string')o.type=type;else o.setPeriodicWave(type);o.frequency.value=f;if(dest)o.connect(dest);o.start(this.t);this.srcs.push(o);return o}
- lfo(rate){return this.osc('sine',rate,null)}
+ lfo(rate){const o=this.osc('sine',rate,null);o.__lfo=1;return o}
  noise(dest,dur){const s=this.ctx.createBufferSource();s.buffer=noiseBuf(this.ctx);s.loop=true;s.connect(dest);s.start(this.t,(this.n*.173)%1.9);if(dur){s.stop(this.t+dur);(this.xs||(this.xs=[])).push(s)}else this.srcs.push(s);return s}
  gain(v,dest){const g=this.ctx.createGain();g.gain.value=v;if(dest)g.connect(dest);return g}
  filt(type,f,q,dest){const b=this.ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;if(dest)b.connect(dest);return b}
@@ -455,7 +455,7 @@ const cleanVox=p=>({...sanitize(p,VOXS,VOXDEF),cho:0,name:'Vocal'});
 const mkVox=name=>({id:uid++,name,color:VCOL,patch:cleanVox(VOXDEF),vol:.9,mute:false,solo:false,clips:[]});
 const BID=/^[a-z0-9]{1,40}$/i;
 function cleanClips(list){const out=[];if(!Array.isArray(list))return out;for(const c of list){if(out.length>=500)break;if(!isObj(c)||typeof c.b!=='string'||!BID.test(c.b))continue;
- const t=nf(c.t,NaN,0,MAXB),l=nf(c.l,NaN,.01,36000);if(!isFinite(t)||!isFinite(l))continue;out.push({t,b:c.b,o:nf(c.o,0,0,36000),l})}return out}
+ const t=nf(c.t,NaN,0,MAXB),l=nf(c.l,NaN,.01,36000);if(!isFinite(t)||!isFinite(l))continue;const o={t,b:c.b,o:nf(c.o,0,0,36000),l};if(typeof c.b0==='string'&&BID.test(c.b0)&&c.ps){o.b0=c.b0;o.ps=Math.round(nf(c.ps,0,-12,12))}out.push(o)}return out}
 /* recorded audio lives here, outside the undo history: clips point at it by id */
 const BLOBS=new Map(),SH={on:false,bar:-2},FN={on:false,b:0,vis:0};
 function addBlob(id,sr,d){const n=Math.ceil(d.length/256),pk=new Float32Array(n);for(let i=0;i<n;i++){let m=0;const e=Math.min(d.length,(i+1)*256);for(let j=i*256;j<e;j++){const a=Math.abs(d[j]);if(a>m)m=a}pk[i]=m}
@@ -464,11 +464,11 @@ const toI16=d=>{const o=new Int16Array(d.length);for(let i=0;i<d.length;i++)o[i]
 const fromI16=a=>{const o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=a[i]/32767;return o};
 function b64(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)}
 function unb64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-const usedBlobs=()=>new Set(S.vox.flatMap(v=>v.clips.map(c=>c.b)));
+const usedBlobs=()=>new Set(S.vox.flatMap(v=>v.clips.flatMap(c=>c.b0?[c.b,c.b0]:[c.b])));
 /* drop takes from memory that neither the song nor its undo history uses (they stay in IndexedDB until the next start) */
 function blobGC(){const keep=usedBlobs();for(const j of [...UND,...RED])for(const m of String(j).matchAll(/"b":"([^"\\]+)"/g))keep.add(m[1]);for(const id of [...BLOBS.keys()])if(!keep.has(id))BLOBS.delete(id)}
 function audioOut(){const o={};usedBlobs().forEach(id=>{const b=BLOBS.get(id);if(b)o[id]={sr:b.sr,d:b64(new Uint8Array(toI16(b.d).buffer))}});return o}
-function loadAudio(src,vox){const want=new Set(vox.flatMap(v=>v.clips.map(c=>c.b)));for(const id of want){const a=src[id];if(!isObj(a)||typeof a.d!=='string'||BLOBS.has(id))continue;const sr=Math.round(nf(a.sr,0,8000,192000));if(!sr)continue;
+function loadAudio(src,vox){const want=new Set(vox.flatMap(v=>v.clips.flatMap(c=>c.b0?[c.b,c.b0]:[c.b])));for(const id of want){const a=src[id];if(!isObj(a)||typeof a.d!=='string'||BLOBS.has(id))continue;const sr=Math.round(nf(a.sr,0,8000,192000));if(!sr)continue;
  try{const u=unb64(a.d),f=fromI16(new Int16Array(u.buffer,0,u.length>>1));addBlob(id,sr,f);idbPut(id,sr,f)}catch(e){console.error(e)}}}
 /* the autosave keeps only clip positions, so takes are also kept in IndexedDB */
 let idbP=null;
@@ -618,7 +618,7 @@ function press(id,n,vel,raw){audio();if(held.has(id))return;if(!raw)n+=S.perf.tr
  held.set(id,{list:notes.map(m=>liveOn(tr,m,vel)).concat(lay)});bandHear()}
 /* lt: the key to light (null for none); a sound-only part records into its own track */
 function liveOn(tr,m,vel,lt=m){const now=A.ctx.currentTime,k=tr.id+':'+m,prev=A.sus.get(k);if(prev){prev.voice.stop(now);recEnd(prev);A.sus.delete(k)}
- const voice=startVoice(tr,m,vel,now);if(lt!=null)light(lt,1);const rt=tr.pseudo?(T.on&&T.rec?tr.recTrack():null):tr;return{tr,n:m,lt,voice,rec:rt?recBegin(rt,m,vel):null}}
+ const voice=startVoice(tr,m,vel,now);wheelOn(voice);if(lt!=null)light(lt,1);const rt=tr.pseudo?(T.on&&T.rec?tr.recTrack():null):tr;return{tr,n:m,lt,voice,rec:rt?recBegin(rt,m,vel):null}}
 function release(id){const h=held.get(id);if(!h)return;held.delete(id);downN.delete(id);if(LS.on)lsUp(id);
  if(h.arp){h.arp.forEach(m=>light(m,-1));ARP.notes=ARP.notes.filter(x=>x.id!==id)}
  h.list.forEach(o=>{if(o.lt!=null)light(o.lt,-1);if(pedal){const k=o.tr.id+':'+o.n,p=A.sus.get(k);if(p&&p!==o){p.voice.stop(A.ctx.currentTime);recEnd(p)}A.sus.set(k,o);return}o.voice.stop(A.ctx.currentTime);recEnd(o)})}
@@ -822,7 +822,15 @@ window.addEventListener('blur',()=>{[...held.keys()].forEach(release);setPedal(f
 
 /* ---------- MIDI input ---------- */
 let MIDIACC=null;
-function onMidi(ev){const[st,d1,d2]=ev.data,c=st&0xF0;if(c===0x90&&d2>0)press('m'+d1,d1,d2/127);else if(c===0x80||(c===0x90&&d2===0))release('m'+d1);else if(c===0xB0&&d1===64)setPedal(d2>=64)}
+function onMidi(ev){const[st,d1,d2]=ev.data,c=st&0xF0;if(c===0x90&&d2>0)press('m'+d1,d1,d2/127);else if(c===0x80||(c===0x90&&d2===0))release('m'+d1);else if(c===0xB0&&d1===64)setPedal(d2>=64);
+ else if(c===0xE0)setBend(((d2<<7)|d1)-8192);else if(c===0xB0&&d1===1)setMod(d2/127)}
+/* pitch bend and modulation wheel from a MIDI keyboard: they bend and add vibrato to the notes being played live */
+const WH={bend:0,mod:0,lfo:null,dep:null,vs:new Set()};
+function wheelNodes(){const ctx=A.ctx;if(!WH.lfo||WH.lfo.context!==ctx){WH.lfo=ctx.createOscillator();WH.lfo.frequency.value=5.6;WH.dep=ctx.createGain();WH.dep.gain.value=WH.mod*45;WH.lfo.connect(WH.dep);WH.lfo.start();WH.vs.clear()}}
+const wheelSrcs=v=>(v.srcs||[]).filter(x=>x.detune&&!x.__lfo);
+function wheelOn(v){if(!A.ctx||!v||v===DEADV)return;wheelNodes();const now=A.ctx.currentTime,c=WH.bend/8192*100*S.perf.bendr;for(const x of wheelSrcs(v)){x.__d0=x.detune.value;if(c)x.detune.setValueAtTime(x.__d0+c,now);WH.dep.connect(x.detune)}WH.vs.add(v);if(WH.vs.size>200){const t=A.ctx.currentTime;for(const o of WH.vs)if(o.end<=t)WH.vs.delete(o)}}
+function setBend(b){WH.bend=b;if(!A.ctx)return;const now=A.ctx.currentTime,c=b/8192*100*S.perf.bendr;for(const v of WH.vs){if(v.end<=now){WH.vs.delete(v);continue}for(const x of wheelSrcs(v))if(x.__d0!=null)x.detune.setTargetAtTime(x.__d0+c,now,.008)}}
+function setMod(m){WH.mod=m;if(!A.ctx)return;wheelNodes();WH.dep.gain.setTargetAtTime(m*45,A.ctx.currentTime,.03)}
 if(navigator.requestMIDIAccess)navigator.requestMIDIAccess().then(acc=>{MIDIACC=acc;const hook=()=>{let n=0;acc.inputs.forEach(i=>{i.onmidimessage=onMidi;n++});$('#midis').textContent=n?'MIDI: '+n+' input'+(n>1?'s':'')+' connected':'MIDI: no device';midiList()};hook();acc.onstatechange=hook}).catch(()=>{$('#midis').textContent='MIDI: unavailable on this PC';midiList()});
 else $('#midis').textContent='MIDI: not supported on this PC';
 
@@ -1701,6 +1709,7 @@ async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBu
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);addBlob(id,sr,mono);idbPut(id,sr,mono);
   SG.last={an,raw:notes,drums,inst,id,dur:mono.length/sr,name:$('#sgname').textContent,cut:len<full};songBuild(songArr());songUI('done')}
  catch(e){if(e===SGCANCEL||SG.cancel){$('#dsong').close();toast('Stopped')}else{if(!e.user)console.error(e);songUI('error',errMsg(e))}}finally{SG.busy=false}}
+$('#sgku').onclick=()=>transposeSong(1);$('#sgkd').onclick=()=>transposeSong(-1);
 $('#sgcancel').onclick=()=>{SG.cancel=true;$('#sgst').textContent='Stopping…'};
 $('#dsong').addEventListener('cancel',e=>{if(SG.busy){e.preventDefault();SG.cancel=true}});
 $('#dsong').addEventListener('close',()=>{if(SG.busy)SG.cancel=true});
@@ -1766,6 +1775,25 @@ function songBuild(arr){const L=SG.last;if(!L)return;const an=L.an;if(T.on)stop(
  S.tracks=tr;S.vox=[o];S.sel=0;S.vsel=-1;S.bpm=bpm;S.sig=sig;S.loop={on:false,a:0,b:sig*4};S.head=0;S.chords=marks;S.name=L.name.slice(0,80)||'Song';
  S.perf.root=NAMES[an.key.root];S.perf.scale=an.key.mode==='maj'?'Major':'Natural minor';projPath=null;if(KS)KS.newDoc().catch(()=>{});afterReplace(back);afterLoad();R.x0=0;drawRoll();renderModes();
  SG.res={bpm,key:NM[an.key.root]+(an.key.mode==='maj'?' major':' minor'),dur:L.dur,mel:nmel,chords:marks.length,cut:L.cut,steady,arr,heard:heardList(L)};songResults()}
+/* change the song's key: notes, chord names, the key, and recordings (pitch-shifted at the same speed: resampled, then stretched back) */
+const chordShift=(nm,k,fl)=>nm.replace(/(^|\/)([A-G])([♯♭#b]?)/g,(m,pre,l,acc)=>{const pc=(NAMES.indexOf(l)+(acc==='♯'||acc==='#'?1:acc==='♭'||acc==='b'?-1:0)+k+120)%12;return pre+(fl?FLATS:NAMES)[pc]});
+function pitchShift(x,sr,k){const r=2**(k/12),n=Math.floor(x.length/r),y=new Float32Array(n);for(let i=0;i<n;i++){const p=i*r,j=p|0,f=p-j;y[i]=x[j]*(1-f)+(x[j+1]||0)*f}
+ const d=x.length/sr;return warpAudio(y,sr,[0,n/sr],[0,d]).subarray(0,x.length)}
+const KEYSH={busy:false,timer:0};
+function transposeSong(k){if(!k||LS.on||SG.busy)return;if(T.on)stop();panic();pushUndo();
+ const ri=NAMES.indexOf(S.perf.root),minor=/minor|Dorian|Phrygian|Aeolian/i.test(S.perf.scale),nr=ri<0?-1:(ri+k+120)%12,fl=nr>=0&&flatKey(nr,minor?'min':'maj');
+ for(const t of S.tracks){if(t.patch.engine==='drums')continue;for(const n of t.notes)n.n=clamp(n.n+k,0,127)}
+ S.chords.forEach(c=>c.n=chordShift(c.n,k,fl));if(nr>=0)S.perf.root=NAMES[nr];
+ let clips=0;S.vox.forEach(v=>v.clips.forEach(c=>{c.b0=c.b0||c.b;c.ps=((c.ps||0)+k+18)%12-6;clips++}));
+ renderAll();drawRoll();save();renderModes();keyLabels(false);if(SG.res){SG.res.key=chordShift(SG.res.key,k,fl);songResults()}
+ toast('Moved the song '+(k>0?'up':'down')+' '+Math.abs(k)+' semitone'+(Math.abs(k)>1?'s':'')+(nr>=0?' · key of '+(fl?FLATS:NAMES)[nr]:''));
+ if(clips){clearTimeout(KEYSH.timer);KEYSH.timer=setTimeout(keyAudio,500)}}
+/* recordings follow once the clicking stops; each is shifted from its original take, so shifts never pile up */
+async function keyAudio(){if(KEYSH.busy){KEYSH.again=1;return}KEYSH.busy=true;try{do{KEYSH.again=0;const done=new Map();
+ for(const v of S.vox)for(const c of v.clips){if(!c.b0)continue;if(!c.ps){c.b=c.b0;delete c.b0;delete c.ps;continue}const key=c.b0+':'+c.ps;
+  if(!done.has(key)){const src=BLOBS.get(c.b0);if(!src)continue;toast('Changing the key of the recording…');await anYield();const id=c.b0.slice(0,14)+'k'+(c.ps+6).toString(36)+Math.random().toString(36).slice(2,6);
+   const d=pitchShift(src.d,src.sr,c.ps);addBlob(id,src.sr,d);idbPut(id,src.sr,d);done.set(key,id)}c.b=done.get(key)}
+ }while(KEYSH.again);origFree?.();drawRoll();save();if(!KEYSH.quiet)toast('The recording is in the new key')}catch(e){console.error(e);toast('Could not change the key of the recording')}finally{KEYSH.busy=false}}
 /* result dialog: summary, chord sheet, practice */
 function songResults(){const r=SG.res;if(!r)return;const m=Math.floor(r.dur/60),s=Math.round(r.dur%60);
  $('#sgarr').value=r.arr;$('#sgpr').innerHTML=(r.arr==='piano'?[['Right hand','Right hand'],['Left hand','Left hand'],['both','Both hands']]:r.arr==='band'?[['Lead','The tune'],['Chords','The chords'],['Bass','The bass line']]:[['Melody','The tune'],['Chords','The chords'],['Left hand','The left hand']]).map(([k,l],i)=>`<button class="tb${i?'':' pri'}" data-pr="${k}">${l}</button>`).join('');
@@ -2332,7 +2360,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
  play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),loop:()=>$('#loop').click(),panic,
- audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),sheet:()=>openSheet(),fall:()=>fallToggle(),addvocal:addVox,band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
+ audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),sheet:()=>openSheet(),fall:()=>fallToggle(),addvocal:addVox,keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});
