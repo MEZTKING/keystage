@@ -43,7 +43,8 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   play it back, at three levels, with your best run kept.
 * **Lyrics**: the Lyrics button. Type the words, press Sync and tap Space as each line starts while
   the song plays; the current and next line show above the keyboard, large in Stage view. Lyrics
-  are read from and written to MIDI files.
+  are read from and written to MIDI files. View → Song sheet prints the words with the chords
+  above each line and a guitar shape for every chord.
 * **Editing**: a velocity lane under the piano roll (drag across it), the chord you are holding is
   named as you play, Turn into notes on a vocal track writes a sung, hummed or imported tune out on
   a new instrument track, Track → Import audio puts any recording on a track, and a mixer

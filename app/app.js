@@ -1646,6 +1646,27 @@ $('#gtadd').onclick=gtAddStrum;$('#gtplay').onclick=e=>{e.currentTarget.blur();T
 $('#gtcopy').onclick=async()=>{if(!GT.tab)return;const txt=gtTabText(GT.tab,{...gtOpts(),sig:S.sig,chords:S.chords});try{await navigator.clipboard.writeText(txt)}catch{const ta=document.createElement('textarea');ta.value=txt;document.body.append(ta);ta.select();document.execCommand('copy');ta.remove()}toast('Tab copied. Paste it into any text editor (use a fixed-width font).',true)};
 $('#dgt').addEventListener('close',()=>{GT.on=false;gtTunerStop()});
 $('#gtb').onclick=e=>{e.currentTarget.blur();openGuitar()};
+/* ---------- song sheet: the words with the chords above each line, ready to print ---------- */
+async function openLead(){if($('#ldgt').checked&&typeof gtChordSVG!=='function'){try{await loadJS('vendor/guitar.js')}catch{}}document.querySelectorAll('dialog[open]').forEach(d=>d.close());drawLead();$('#dlead').showModal()}
+function drawLead(){const ch=[...S.chords].sort((a,b)=>a.t-b.t),L=S.lyr.filter(l=>l.t!=null).sort((a,b)=>a.t-b.t),loose=S.lyr.filter(l=>l.t==null),ri=NAMES.indexOf(S.perf.root);
+ let h=`<h1>${esc(S.name)}</h1><div class="meta">${Math.round(S.bpm)} BPM · ${S.sig}/4${ri>=0&&S.perf.scale!=='Off'?' · key of '+esc(S.perf.root+(/minor/i.test(S.perf.scale)?' minor':' major')):''}</div>`;
+ const names=[...new Set(ch.map(c=>c.n))].filter(n=>n&&n!=='N.C.');
+ if($('#ldgt').checked&&typeof gtChordShapes==='function'&&names.length)h+='<div class="dg">'+names.slice(0,40).map(n=>{const sh=gtChordShapes(n,{max:1})[0];return sh?gtChordSVG(sh,n,{paper:true,ink:'#1b1b1b',accent:'#c2410c',bg:'#ffffff',width:84}):''}).join('')+'</div>';
+ if(L.length){const end=Math.max(songEnd(),ch.length?ch[ch.length-1].t+S.sig:0);
+  /* chords from the start of the song up to the first line go on a line of their own */
+  if(L[0].t>0){const pre=ch.filter(c=>c.t<L[0].t);if(pre.length)h+=`<div class="lsl"><div class="lsc">${esc(dedupe(pre).join('   '))}</div><div class="lst">&nbsp;</div></div>`}
+  const gaps=L.slice(1).map((l,i)=>l.t-L[i].t).sort((a,b)=>a-b),typ=gaps.length?gaps[gaps.length>>1]:2*S.sig,lastE=Math.min(end,L[L.length-1].t+typ);
+  L.forEach((l,i)=>{const e=i+1<L.length?L[i+1].t:lastE,cs=ch.filter(c=>c.t>=l.t-.01&&c.t<e-.01),held=[...ch].reverse().find(c=>c.t<l.t-.01);const list=dedupe(cs.length&&cs[0].t<=l.t+.01?cs:(held?[held,...cs]:cs));
+   h+=`<div class="lsl"><div class="lsc">${esc(list.join('   '))}</div><div class="lst">${esc(l.x)}</div></div>`})
+  const post=ch.filter(c=>c.t>=lastE-.01);if(post.length)h+=`<div class="lsl"><div class="lsc">${esc(dedupe(post).join('   '))}</div><div class="lst"><i>(to the end)</i></div></div>`}
+ else if(ch.length){const bars=Math.ceil((ch[ch.length-1].t+.01)/S.sig)+1,cells=[];for(let b=0;b<bars;b++){const here=dedupe(ch.filter(c=>c.t>=b*S.sig-.01&&c.t<(b+1)*S.sig-.01));cells.push(`<div>${esc(here.join(' ')||'%')}</div>`)}
+  h+=`<div class="bars">${cells.join('')}</div>`}
+ else h+='<p>This song has no chords or timed lyrics yet.</p>';
+ if(loose.length)h+='<div class="lsl">'+loose.map(l=>`<div class="lst">${esc(l.x)}</div>`).join('')+'</div>';
+ $('#lead').innerHTML=h}
+const dedupe=cs=>{const o=[];for(const c of cs)if(o[o.length-1]!==c.n)o.push(c.n);return o};
+$('#ldgt').onchange=()=>openLead();$('#lyrsheet').onclick=()=>{lyrSyncStop();lyrCommit();openLead()};
+$('#ldprint').onclick=()=>{document.documentElement.classList.add('plead');setTimeout(()=>{window.print();document.documentElement.classList.remove('plead')},50)};
 /* ---------- lyrics: one line per line of the song, each with the beat it starts on ---------- */
 const lyrFmt=t=>{const bar=Math.floor(t/S.sig)+1,bt=Math.round((t-(bar-1)*S.sig)*100)/100+1;return bt===1?`[${bar}]`:`[${bar}:${bt}]`};
 function lyrText(){return S.lyr.map(l=>(l.t!=null?lyrFmt(l.t)+' ':'')+l.x).join('\n')}
@@ -2572,7 +2593,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
  play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),loop:()=>$('#loop').click(),panic,
- audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
+ audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});

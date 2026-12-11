@@ -228,7 +228,8 @@ dialog.mixd{width:1100px;max-width:96vw}.mxwrap{overflow-x:auto;padding-bottom:6
 dialog.sheetd{width:1100px;max-width:96vw}
 .shscroll{height:min(64vh,720px);overflow-y:auto;background:#fbfaf6;border-radius:10px;padding:8px 10px}
 #sheet svg{color:#1b1b1f}.sheet-hl{color:#c2410c;fill:#c2410c;stroke:#c2410c}.sheet-hl-rect{fill:rgba(255,196,0,.28)}
-@media print{html.psheet body>*:not(#dsheet){display:none!important}html.psheet #dsheet{position:static;border:0;width:auto;max-width:none;max-height:none;background:#fff;color:#000}
+@media print{html.plead body>*:not(#dlead){display:none!important}html.plead #dlead{position:static;border:0;width:auto;max-width:none;max-height:none;background:#fff;color:#000}html.plead #dlead::backdrop{display:none}html.plead #dlead .dh,html.plead #dlead .shbar{display:none}html.plead #dlead .shscroll{height:auto;overflow:visible;padding:0}
+ html.psheet body>*:not(#dsheet){display:none!important}html.psheet #dsheet{position:static;border:0;width:auto;max-width:none;max-height:none;background:#fff;color:#000}
  html.psheet #dsheet::backdrop{display:none}html.psheet #dsheet .dh,html.psheet .shbar,html.psheet .shnote{display:none}html.psheet .shscroll{height:auto;overflow:visible;padding:0}}
 .lprog{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mu)}
 .lprog .bar{flex:1;height:8px;border-radius:4px;background:#0d0e12;border:1px solid var(--ln);overflow:hidden}
@@ -240,6 +241,7 @@ dialog.eard{width:560px;max-width:calc(100vw - 40px);position:fixed;inset:120px 
 .knob.ml .kl::after{content:" \2022";color:var(--ice)}.knob.mlw{outline:2px dashed var(--ice);outline-offset:2px;border-radius:10px}
 dialog#dmet{width:420px}.metg{display:flex;flex-direction:column;gap:12px}.metg .chk{display:flex;gap:8px;align-items:center}.metg input[type=range]{width:100%;accent-color:var(--acc)}
 .stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.stc{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--pn2);border:1px solid var(--ln);border-radius:14px;padding:14px;color:var(--ink);cursor:pointer;min-height:120px}.stc:hover,.stc:focus-visible{border-color:var(--acc)}.stc b{font-size:17px}.stc small{font-size:13px;opacity:.7;line-height:1.4}.stshow{display:flex;gap:8px;align-items:center;margin-top:12px;opacity:.85}
+.lead{color:#1b1b1b;font:16px/1.35 Archivo,sans-serif;padding:8px 6px}.lead h1{font-size:26px;margin:4px 0 2px}.lead .meta{opacity:.65;margin-bottom:12px}.lead .dg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}.lead .dg svg{width:84px;height:auto}.lead .lsl{margin:0 0 12px;break-inside:avoid}.lead .lsc{font-weight:700;color:#c2410c;white-space:pre;font-size:15px;min-height:1.2em}.lead .lst{white-space:pre-wrap}.lead .bars{display:grid;grid-template-columns:repeat(4,1fr);border-left:1px solid #999}.lead .bars div{border-right:1px solid #999;padding:6px 8px;font-weight:700;color:#c2410c;min-height:1.6em}
 .lprog .lpt{white-space:nowrap;font-size:13px}
 #sgwork .lprog{margin:6px 0 10px}#sgbar{width:0;transition:width .2s}
 .sgsum{font-size:16px;font-weight:600;margin:0 0 10px}
@@ -445,7 +447,7 @@ body.stage .kb{flex:1 1 auto}
   <div class="db">
     <p class="note">One line of the song per line. To show each line at the right moment, press <b>Sync</b>: the song plays from the start, and you press <kbd>Space</kbd> (or the Next line button) as each line begins. You can also type the bar yourself, like <code>[9] Here comes the chorus</code> or <code>[9:3]</code> for bar 9, beat 3.</p>
     <textarea id="lyrt" rows="14" spellcheck="true" aria-label="Lyrics, one line per line"></textarea>
-    <div class="lyrrow"><button class="tb pri" id="lyrsync">Sync</button><button class="tb" id="lyrnext" disabled>Next line (Space)</button><span class="note" id="lyrst"></span><span class="sp"></span><button class="tb" id="lyrclr">Remove timing</button><button class="tb pri" id="lyrok">Done</button></div>
+    <div class="lyrrow"><button class="tb pri" id="lyrsync">Sync</button><button class="tb" id="lyrnext" disabled>Next line (Space)</button><span class="note" id="lyrst"></span><span class="sp"></span><button class="tb" id="lyrclr">Remove timing</button><button class="tb" id="lyrsheet">Song sheet</button><button class="tb pri" id="lyrok">Done</button></div>
   </div>
 </dialog>
 <dialog id="dmet" aria-labelledby="meth">
@@ -505,6 +507,13 @@ body.stage .kb{flex:1 1 auto}
       <button class="tb pri gtonly-chords" id="gtadd">Add a strummed guitar track</button><button class="tb gtonly-tab" id="gtcopy">Copy as text</button><button class="tb pri gtnot-tuner" id="gtplay">Play / stop</button></div>
     <div class="gtview" id="gtview"></div>
     <p class="note" id="gtnote"></p>
+  </div>
+</dialog>
+<dialog id="dlead" class="wide sheetd" aria-labelledby="ldh">
+  <div class="dh"><h2 id="ldh">Song sheet</h2><button class="sb" data-close>Close</button></div>
+  <div class="db">
+    <div class="row shbar"><label class="chk"><input type="checkbox" id="ldgt" checked> Guitar chord shapes</label><button class="tb" id="ldprint">Print…</button></div>
+    <div class="shscroll"><div id="lead" class="lead"></div></div>
   </div>
 </dialog>
 <dialog id="dsheet" class="wide sheetd" aria-labelledby="shtitle">
