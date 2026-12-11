@@ -243,6 +243,7 @@ dialog#dmet{width:420px}.metg{display:flex;flex-direction:column;gap:12px}.metg 
 .stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.stc{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--pn2);border:1px solid var(--ln);border-radius:14px;padding:14px;color:var(--ink);cursor:pointer;min-height:120px}.stc:hover,.stc:focus-visible{border-color:var(--acc)}.stc b{font-size:17px}.stc small{font-size:13px;opacity:.7;line-height:1.4}.stshow{display:flex;gap:8px;align-items:center;margin-top:12px;opacity:.85}
 .lead{color:#1b1b1b;font:16px/1.35 Archivo,sans-serif;padding:8px 6px}.lead h1{font-size:26px;margin:4px 0 2px}.lead .meta{opacity:.65;margin-bottom:12px}.lead .dg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}.lead .dg svg{width:84px;height:auto}.lead .lsl{margin:0 0 12px;break-inside:avoid}.lead .lsc{font-weight:700;color:#c2410c;white-space:pre;font-size:15px;min-height:1.2em}.lead .lst{white-space:pre-wrap}.lead .bars{display:grid;grid-template-columns:repeat(4,1fr);border-left:1px solid #999}.lead .bars div{border-right:1px solid #999;padding:6px 8px;font-weight:700;color:#c2410c;min-height:1.6em}
 .cpads{display:flex;gap:12px;align-items:stretch;padding:6px 0 10px;flex-wrap:wrap}.cpk{display:flex;flex-direction:column;gap:6px;justify-content:center}.cpg{display:grid;grid-template-columns:repeat(8,minmax(78px,1fr));gap:8px;flex:1 1 640px}.cpad{background:var(--pn2);border:1px solid var(--ln);border-radius:12px;color:var(--ink);padding:10px 6px;cursor:pointer;touch-action:none;user-select:none;display:flex;flex-direction:column;align-items:center;gap:2px}.cpad b{font-size:18px}.cpad small{opacity:.6;font-size:12px}.cpad.on{background:var(--acc);border-color:var(--acc);color:#fff}.cpad.home{border-color:#6f7b93}
+dialog#dsec{width:460px}.secq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}#secn{width:100%;box-sizing:border-box}.lead .lsh{font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:12px;color:#555;margin:16px 0 4px}
 .lprog .lpt{white-space:nowrap;font-size:13px}
 #sgwork .lprog{margin:6px 0 10px}#sgbar{width:0;transition:width .2s}
 .sgsum{font-size:16px;font-weight:600;margin:0 0 10px}
@@ -381,7 +382,7 @@ body.stage .kb{flex:1 1 auto}
       <button class="sb" id="zo" aria-label="Zoom out">−</button><button class="sb" id="zi" aria-label="Zoom in">+</button>
       <button class="sb" id="clr" title="Delete every note in this track">Clear</button>
     </div>
-    <div class="rollbox"><canvas id="roll"></canvas><div class="hint">Double-click to add · drag to move · drag the end to resize · right-click to delete · Shift-drag ruler sets loop · right-click ruler to insert, repeat or delete bars · Alt+wheel row height</div></div>
+    <div class="rollbox"><canvas id="roll"></canvas><div class="hint">Double-click to add · drag to move · drag the end to resize · right-click to delete · Shift-drag ruler sets loop · right-click ruler for bars and sections · Alt+wheel row height</div></div>
   </div>
 </section>
 
@@ -477,6 +478,11 @@ body.stage .kb{flex:1 1 auto}
     </div>
     <label class="chk stshow"><input type="checkbox" id="stshow"> Show this when Keystage starts</label>
   </div>
+</dialog>
+<dialog id="dsec" aria-labelledby="sech">
+  <div class="dh"><h2 id="sech">New section</h2><button class="sb" data-close>Cancel</button></div>
+  <form class="db" id="secf"><div class="secq" id="secq"><button type="button" class="sb" data-sn="Intro">Intro</button><button type="button" class="sb" data-sn="Verse">Verse</button><button type="button" class="sb" data-sn="Pre-chorus">Pre-chorus</button><button type="button" class="sb" data-sn="Chorus">Chorus</button><button type="button" class="sb" data-sn="Bridge">Bridge</button><button type="button" class="sb" data-sn="Solo">Solo</button><button type="button" class="sb" data-sn="Outro">Outro</button></div>
+    <label class="f">Or type a name <input id="secn" maxlength="30" autocomplete="off"></label><div class="lyrrow"><button type="button" class="tb" id="secdel" hidden>Remove section</button><span class="sp"></span><button class="tb pri" type="submit">OK</button></div></form>
 </dialog>
 <dialog id="dear" class="eard" aria-labelledby="earh">
   <div class="dh"><h2 id="earh">Ear training</h2><button class="sb" data-close>Close</button></div>

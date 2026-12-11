@@ -52,6 +52,9 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   track, on the beat if the song was playing.
 * **Arranging**: right-click the ruler above the piano roll (or use the Edit menu) to insert an
   empty bar, repeat the looped bars or delete them, in every track, chord, lyric and recording at once.
+* **Sections**: right-click the ruler to mark Intro, Verse, Chorus and so on. Click a section to
+  jump there, Shift-click to loop it, double-click to rename it. Practice offers each section, and the
+  song sheet shows them above the lyrics.
 * **Editing**: a velocity lane under the piano roll (drag across it), the chord you are holding is
   named as you play, Turn into notes on a vocal track writes a sung, hummed or imported tune out on
   a new instrument track, Track → Import audio puts any recording on a track, and a mixer
