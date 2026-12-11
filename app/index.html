@@ -234,6 +234,7 @@ dialog.sheetd{width:1100px;max-width:96vw}
 .lprog .bar{flex:1;height:8px;border-radius:4px;background:#0d0e12;border:1px solid var(--ln);overflow:hidden}
 .lprog .bar i{display:block;height:100%;background:#57d38c}
 .lchord{min-width:5.5em;font-weight:700;color:var(--acc,#7fd1ff);font-size:15px;letter-spacing:.02em}
+dialog.eard{width:560px;max-width:calc(100vw - 40px);position:fixed;inset:120px 20px auto auto;margin:0;z-index:60;max-height:calc(100vh - 140px);overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.55)}.earbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.seg{display:flex;gap:4px}.earsc{font-variant-numeric:tabular-nums;opacity:.85}.earbtns{display:flex;gap:8px;margin:8px 0}.earans{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}.earans .sb.ok{background:#3d8b4f;border-color:#3d8b4f;color:#fff}.earans .sb.no{background:#8b3d3d;border-color:#8b3d3d;color:#fff;opacity:.8}.earfb{min-height:1.4em;font-weight:600}
 .lprog .lpt{white-space:nowrap;font-size:13px}
 #sgwork .lprog{margin:6px 0 10px}#sgbar{width:0;transition:width .2s}
 .sgsum{font-size:16px;font-weight:600;margin:0 0 10px}
@@ -433,11 +434,23 @@ body.stage .kb{flex:1 1 auto}
   </form>
 </dialog>
 
+<dialog id="dear" class="eard" aria-labelledby="earh">
+  <div class="dh"><h2 id="earh">Ear training</h2><button class="sb" data-close>Close</button></div>
+  <div class="db">
+    <div class="earbar"><div class="seg" role="group" aria-label="Exercise"><button class="sb" data-em="int">Intervals</button><button class="sb" data-em="chd">Chords</button><button class="sb" data-em="mel">Play it back</button></div>
+      <label class="st">Level <select id="earlv"><option value="0">Easy</option><option value="1">Medium</option><option value="2">Hard</option></select></label><span class="sp"></span><span class="earsc" id="earsc"></span></div>
+    <p class="note" id="earq"></p>
+    <div class="earbtns"><button class="tb pri" id="earplay">Play again</button><button class="tb" id="earnext">Next</button></div>
+    <div class="earans" id="earans"></div>
+    <p class="earfb" id="earfb" aria-live="polite"></p>
+  </div>
+</dialog>
 <dialog id="dl" class="wide">
   <div class="dh"><h2>Learn to play</h2><button class="sb" data-close>Close</button></div>
   <div class="db">
     <p class="note">Short lessons, in order. The keys to play light up on the keyboard, with the computer key for each; the mouse and a MIDI keyboard work too. Earn up to three stars in each lesson, first by learning the notes at your own pace, then by playing them in time.</p>
     <fieldset class="lsongf"><legend>Learn any song</legend><p class="note">Open a song you have as an audio file (MP3, M4A, WAV, FLAC or OGG). Keystage finds its tempo, key, chords and tune, writes them out as tracks you can practise, and keeps the recording to play along with.</p><button class="tb pri" id="lsong">Open a song…</button><input type="file" id="sfile" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" hidden><input type="file" id="aifile" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" hidden></fieldset>
+    <fieldset class="lsongf"><legend>Train your ear</legend><p class="note">Hear two notes and name the gap between them, tell major chords from minor ones and more, or play back a short tune after hearing it. A good ear makes everything else easier.</p><button class="tb" id="learb">Ear training</button></fieldset>
     <div class="lprog" id="lprog"></div>
     <div id="lpath"></div>
     <fieldset><legend>Practise your own song</legend><label class="f">Track <select id="lptr"></select></label><label class="f">Part <select id="lpsec"></select></label><button class="tb" id="lpgo">Practise this part</button><button class="tb" id="lpsheet">Sheet music</button></fieldset>

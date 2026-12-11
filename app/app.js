@@ -642,7 +642,7 @@ function chordFromNotes(ns){if(!ns.length)return'';const lo=Math.min(...ns),pcs=
  for(const pass of[0,1])for(const r of pcs){const iv=key(pcs.map(p=>(p-r+12)%12));for(const[q,t]of CHT){const tt=pass?t.filter(x=>x!==7):t;if(pass&&(tt.length===t.length||tt.length<3))continue;if(key(tt)!==iv)continue;const sc=(r===bass?2:0)-pass*3-t.length*.01;if(!best||sc>best.sc)best={sc,r,q}}}
  if(!best)return'';return FLATS[best.r]+best.q+(best.r===bass?'':'/'+FLATS[bass])}
 let lchT=0;function liveChord(){cancelAnimationFrame(lchT);lchT=requestAnimationFrame(()=>{const ns=[];downN.forEach(d=>ns.push(...d.n));if(pedal)A.sus.forEach(o=>ns.push(o.n));$('#lchord').textContent=chordFromNotes(ns)})}
-function press(id,n,vel,raw){audio();if(held.has(id))return;liveChord();PS.last=Date.now();if(!raw)n+=S.perf.trans;const tr=cur();if(!tr)return;if(LS.on)lsDown(id,n);
+function press(id,n,vel,raw){audio();if(held.has(id))return;liveChord();if($('#dear').open)earHear(raw?n:n+S.perf.trans);PS.last=Date.now();if(!raw)n+=S.perf.trans;const tr=cur();if(!tr)return;if(LS.on)lsDown(id,n);
  const sm=S.perf.split,o2=12*S.perf.sp2o;
  if(sm==='split'&&n<splitAt()){held.set(id,{list:[liveOn(L2(),clamp(n+o2,0,127),vel,n)]});downN.set(id,{n:[n],left:true});bandHear();return}
  const notes=expand(n);downN.set(id,{n:notes,left:false});const lay=sm==='layer'?notes.map(m=>liveOn(L2(),clamp(m+o2,0,127),vel,null)):[];
@@ -829,9 +829,10 @@ window.addEventListener('keydown',e=>{const t=e.target,mod=e.ctrlKey||e.metaKey;
   if(k==='e'&&$('#dx').open)return e.preventDefault();e.preventDefault();document.querySelectorAll('dialog[open]').forEach(d=>{if(d.id!=='dx'||k!=='s')d.close()});
   ({n:newProject,o:()=>e.shiftKey?learnSongOpen():openProject(),s:()=>saveProject(e.shiftKey),e:()=>$('#expb').click(),i:importMidi,',':openAudio})[k]();return}}
  if(e.key==='Escape'&&!tmenu.hidden){tmenu.hidden=true;return}
+ if(e.key==='Escape'&&$('#dear').open&&!document.querySelector('dialog[open]:not(#dear)')){$('#dear').close();return}
  if(e.key==='Escape'){if(t&&(t.id==='bpm'||t.classList?.contains('tn'))){t.blur();return}panic();return}
  if(e.key==='Enter'&&t&&(t.id==='bpm'||t.classList?.contains('tn'))){t.blur();return}
- if(typing(e)||document.querySelector('dialog[open]'))return;const c=e.code;
+ if(typing(e)||document.querySelector('dialog[open]:not(#dear)'))return;const c=e.code;
  if(t&&t.type==='range'&&/^(Arrow|Home|End|Page)/.test(e.key))return;
  if(mod&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();if(R.sel.size)tsel((e.key==='ArrowUp'?1:-1)*(e.shiftKey?12:1));return}
  if(mod){const k=/^[a-z,]$/i.test(e.key)?e.key.toLowerCase():(GLOBAL[e.code]||({KeyZ:'z',KeyY:'y',KeyA:'a',KeyD:'d',KeyC:'c',KeyX:'x',KeyV:'v',KeyG:'g',KeyL:'l'})[e.code]||'');
@@ -1570,6 +1571,46 @@ const lpTr=()=>$('#lptr').value==='both'?handPair():S.tracks.find(t=>String(t.id
 const lpSec=()=>{const x=lpTr();sectionOpts($('#lpsec'),Array.isArray(x)?{notes:x.flatMap(t=>t.notes)}:x)};$('#lptr').onchange=lpSec;$('#lsong').onclick=()=>learnSongOpen();
 $('#lpgo').onclick=()=>{const tr=lpTr();if(!tr)return;const[a,b]=$('#lpsec').value.split(':').map(Number);practise(tr,a,isFinite(b)?b:Infinity)};
 $('#learnb').onclick=e=>{e.currentTarget.blur();openLearn()};
+/* ---------- ear training: name intervals and chords, play back short tunes ---------- */
+const EARI=['Minor 2nd','Major 2nd','Minor 3rd','Major 3rd','Perfect 4th','Tritone','Perfect 5th','Minor 6th','Major 6th','Minor 7th','Major 7th','Octave'];
+const EARIL=[[3,4,7,12],[2,3,4,5,7,9,12],[1,2,3,4,5,6,7,8,9,10,11,12]];
+const EARC=[['Major',[0,4,7]],['Minor',[0,3,7]],['Diminished',[0,3,6]],['Augmented',[0,4,8]],['Dominant 7th',[0,4,7,10]],['Major 7th',[0,4,7,11]],['Minor 7th',[0,3,7,10]],['Sus4',[0,5,7]],['Half-diminished',[0,3,6,10]]];
+const EARCL=[2,4,9],EARK='keystage-ear';
+const EAR={m:'int',lv:0,q:null,ok:0,n:0,st:0,best:{},got:[],T:[]};try{const v=JSON.parse(localStorage.getItem(EARK)||'{}');if(isObj(v)&&isObj(v.best))for(const k in v.best)EAR.best[k]=nf(v.best[k],0,0,1e4)}catch{}
+const EARTR={id:'EAR',patch:null};
+function earNotes(list){audio();if(!EARTR.patch)EARTR.patch=fpatch('Grand Piano');EAR.T.forEach(clearTimeout);EAR.T=[];const t0=A.ctx.currentTime+.08;
+ for(const[n,a,d]of list){const v=startVoice(EARTR,n,.75,t0+a);v.stop(t0+a+d)}}
+function earAsk(){const lv=EAR.lv,r=k=>k[Math.floor(Math.random()*k.length)];EAR.got=[];$('#earfb').textContent='';
+ if(EAR.m==='int'){const iv=r(EARIL[lv]),lo=r([55,57,58,60,62,64,65]),dir=lv===0?'up':r(lv===1?['up','down']:['up','down','together']);EAR.q={a:iv,lo,dir}}
+ else if(EAR.m==='chd'){const c=Math.floor(Math.random()*EARCL[lv]);EAR.q={a:c,root:r([53,55,57,58,60,62])}}
+ else{const len=[3,4,6][lv],sc=lv===0?[0,2,4,7,9]:[0,2,4,5,7,9,11,12],root=r([60,62,65,67]);let i=0;const ns=[root];for(let k=1;k<len;k++){i=clamp(i+r(lv===2?[-3,-2,-1,1,2,3]:[-2,-1,1,2]),0,sc.length-1);ns.push(root+sc[i])}EAR.q={a:ns,root}}
+ earUI();earPlay()}
+function earPlay(){const q=EAR.q;if(!q)return;
+ if(EAR.m==='int'){const a=q.dir==='down'?q.lo+q.a:q.lo,b=q.dir==='down'?q.lo:q.lo+q.a;earNotes(q.dir==='together'?[[a,0,1.4],[b,0,1.4]]:[[a,0,.8],[b,.85,1]])}
+ else if(EAR.m==='chd'){const iv=EARC[q.a][1];earNotes(iv.map((x,i)=>[q.root+x,i*.06,1.6]).concat(iv.map(x=>[q.root+x,1.9,1.4])))}
+ else earNotes(q.a.map((n,i)=>[n,i*.6,.55]))}
+function earUI(){document.querySelectorAll('#dear [data-em]').forEach(b=>{b.classList.toggle('on',b.dataset.em===EAR.m);b.setAttribute('aria-pressed',b.dataset.em===EAR.m)});$('#earlv').value=EAR.lv;
+ const k=EAR.m+EAR.lv;$('#earsc').textContent=`${EAR.ok} of ${EAR.n} right`+(EAR.st>1?` · ${EAR.st} in a row`:'')+(EAR.best[k]?` · best run ${EAR.best[k]}`:'');
+ const q=EAR.q;if(EAR.m==='mel'){$('#earq').textContent=q?`Play these ${q.a.length} notes back on the keyboard (the computer keys, a MIDI keyboard or the mouse). The first note is ${nn(q.a[0])}; it is lit for you.`:'';
+  $('#earans').innerHTML=q?q.a.map((n,i)=>`<span class="sb${i<EAR.got.length?' ok':''}">${i<EAR.got.length?esc(nn(n)):'?'}</span>`).join(''):'';lightEar();return}
+ $('#earq').textContent=EAR.m==='int'?'Which interval is this? Two notes, '+(q?.dir==='together'?'played together.':q?.dir==='down'?'the second one lower.':'the second one higher.'):'Which kind of chord is this? It plays spread out, then all at once.';
+ const opts=EAR.m==='int'?EARIL[EAR.lv].map(i=>[i,EARI[i-1]]):EARC.slice(0,EARCL[EAR.lv]).map((c,i)=>[i,c[0]]);
+ $('#earans').innerHTML=opts.map(([v,t])=>`<button class="sb" data-ea="${v}">${esc(t)}</button>`).join('')}
+let earLit=null;function lightEar(){if(earLit!=null){light(earLit,-1);earLit=null}const q=EAR.q;if($('#dear').open&&EAR.m==='mel'&&q&&!EAR.got.length){earLit=q.a[0];light(earLit,1)}}
+function earScore(ok){EAR.n++;if(ok){EAR.ok++;EAR.st++;const k=EAR.m+EAR.lv;if(EAR.st>(EAR.best[k]||0)){EAR.best[k]=EAR.st;try{localStorage.setItem(EARK,JSON.stringify({best:EAR.best}))}catch{}}}else EAR.st=0}
+$('#earans').onclick=e=>{const b=e.target.closest('[data-ea]');if(!b||!EAR.q||EAR.q.done)return;const v=+b.dataset.ea,ok=v===EAR.q.a;
+ if(ok){EAR.q.done=1;b.classList.add('ok');earScore(!EAR.q.miss);earUI();document.querySelector(`#earans [data-ea="${v}"]`)?.classList.add('ok');$('#earfb').textContent=EAR.q.miss?'That\'s it. Next one…':'Right! Next one…';EAR.T.push(setTimeout(()=>{if($('#dear').open)earAsk()},1300))}
+ else{if(!EAR.q.miss){EAR.q.miss=1}b.classList.add('no');b.disabled=true;$('#earfb').textContent='Not quite. Listen again and try another answer.';earPlay()}};
+/* a note played while the play-it-back exercise is open */
+function earHear(n){const q=EAR.q;if(!q||q.done||EAR.m!=='mel')return;const want=q.a[EAR.got.length];
+ if(n===want){EAR.got.push(n);if(EAR.got.length===q.a.length){q.done=1;earScore(!q.miss);$('#earfb').textContent=q.miss?'You got there. Next one…':'Perfect! Next one…';EAR.T.push(setTimeout(()=>{if($('#dear').open)earAsk()},1500))}earUI()}
+ else{q.miss=1;$('#earfb').textContent=`Not ${nn(n)}. Listen again from the start.`;EAR.got=[];EAR.T.push(setTimeout(earPlay,500));earUI()}}
+document.querySelectorAll('#dear [data-em]').forEach(b=>b.onclick=()=>{EAR.m=b.dataset.em;EAR.ok=EAR.n=EAR.st=0;earAsk()});
+$('#earlv').onchange=e=>{EAR.lv=+e.target.value;EAR.ok=EAR.n=EAR.st=0;earAsk()};$('#earplay').onclick=earPlay;$('#earnext').onclick=()=>{if(EAR.q&&!EAR.q.done){EAR.n++;EAR.st=0}earAsk()};
+$('#dear').addEventListener('close',()=>{EAR.T.forEach(clearTimeout);EAR.T=[];lightEar()});
+function openEar(){if(T.on)stop();if(LS.on)lessonExit();document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('#dear').show();earAsk()}
+$('#learb').onclick=openEar;
+
 /* ---------- song analysis: tempo, beat grid, key, chords and melody from a recording ---------- */
 /* x: mono Float32Array at 22050 Hz. Returns times in seconds. Runs in slices so the page stays responsive. */
 const AN_SR=22050;
@@ -2433,7 +2474,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
  play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),loop:()=>$('#loop').click(),panic,
- audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
+ audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});
