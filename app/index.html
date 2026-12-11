@@ -37,7 +37,7 @@ input[type=text],input[type=number],input.tn{user-select:text;-webkit-user-selec
 #play.on{background:#24402f;border-color:#6fdc9a;color:#dfffe9}
 .lcd{background:#0b1220;border:1px solid #23324d;border-radius:10px;padding:3px 12px;color:var(--ice);font-variant-numeric:tabular-nums;line-height:1.1;min-width:122px}
 .lcd b{display:block;font-size:22px;font-stretch:112%;font-weight:700}
-.lcd span{font-size:13px;color:#7f9bd0}
+.lcd span{font-size:13px;color:#7f9bd0}.spdt{font:inherit;font-size:12px;font-weight:700;color:#ffb38a;background:none;border:0;padding:0 0 0 6px;cursor:pointer}.spdt[hidden]{display:none}
 .num{display:inline-flex;align-items:center;gap:6px;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:0 4px 0 10px;height:44px;font-size:13px;color:var(--mu)}
 .num input{width:58px;height:34px;border:0;background:#0d0f13;border-radius:6px;padding:0 6px;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
 .tap{height:34px;border:0;border-radius:6px;background:#2c303a;padding:0 10px;font-size:14px}
@@ -286,7 +286,7 @@ body.stage .kb{flex:1 1 auto}
     <button class="tb" id="stop" title="Stop (Enter)" aria-label="Stop"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
     <button class="tb" id="rec" title="Record (Shift+Enter)" aria-label="Record"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg></button>
   </div>
-  <div class="lcd" aria-live="off"><b id="pos">1.1.1</b><span id="clock">0:00.0</span></div>
+  <div class="lcd" aria-live="off"><b id="pos">1.1.1</b><span id="clock">0:00.0</span><button id="spdt" class="spdt" hidden title="Practice speed (Alt+Up and Alt+Down). Click for normal speed."></button></div>
   <div class="num"><label for="bpm">BPM</label> <input id="bpm" type="number" min="30" max="300" step="any" value="96"><button class="tap" id="tap" title="Tap tempo: click in time with the beat">Tap</button></div>
   <label class="num">Time <select id="sig"><option value="4">4/4</option><option value="3">3/4</option><option value="5">5/4</option><option value="6">6/4</option><option value="7">7/4</option></select></label>
   <div class="grp-t">
@@ -642,6 +642,7 @@ body.stage .kb{flex:1 1 auto}
       <div><span>Capture what you just played</span><kbd>Ctrl+Shift+R</kbd></div>
       <div><span>Beat maker (drum step grid)</span><kbd>Ctrl+Shift+B</kbd></div>
       <div><span>Sing along (your pitch over the tune)</span><kbd>Ctrl+Shift+V</kbd></div>
+      <div><span>Practice speed slower / faster</span><kbd>Alt+↓ / Alt+↑</kbd></div>
       <div><span>Link a knob to a MIDI control</span><kbd>Right-click the knob</kbd></div>
       <div><span>Metronome settings</span><kbd>Right-click the metronome</kbd></div>
       <div><span>Insert, repeat or delete bars</span><kbd>Right-click the ruler</kbd></div>

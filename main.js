@@ -300,6 +300,11 @@ function buildMenu() {
       item('Punch in/out', 'punch'),
       item('Capture what I just played', 'capture', 'CmdOrCtrl+Shift+R'),
       item('Loop', 'loop'),
+      { label: 'Practice speed', submenu: [
+        item('Slower', 'spd-down', 'Alt+Down'),
+        item('Faster', 'spd-up', 'Alt+Up'),
+        item('Normal speed', 'spd-1')
+      ] },
       { type: 'separator' },
       item('Start / stop backing band', 'band', '`'),
       item('Drum fill', 'fill', 'Shift+`'),

@@ -63,6 +63,8 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   add a point, drag to move it, right-click to remove it. They play back, export and follow bar edits.
 * **Punch in/out**: turn on Punch (next to Loop) to redo just the bars between the loop markers. Playback
   starts a bar early so you can get ready, only those bars are recorded (notes or voice), and it stops a bar after.
+* **Practice speed** (Alt+↓ and Alt+↑, or Transport → Practice speed): play the whole song from 50% to 125%
+  of its tempo. Recordings and split parts are slowed too and keep their pitch. Click the % under the clock for normal speed.
 * **Practice mixes**: once a recording is split into parts, or a song learned, the mixer and Track → Practice mix
   have one-click mixes: Sing it yourself, No drums, No bass, No instruments, Vocals only and Everything.
 * **Sections**: right-click the ruler to mark Intro, Verse, Chorus and so on. Click a section to
