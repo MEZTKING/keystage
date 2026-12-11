@@ -757,7 +757,7 @@ function fmt(v,o){const u=o.u||'';if(u==='%')return Math.round(v*100)+'%';if(u==
  if(u==='st')return(v>0?'+':'')+Math.round(v)+' st';if(u==='ct')return Math.round(v)+' ct';if(u==='dB')return(v>0?'+':'')+v.toFixed(1)+' dB';if(u==='×')return v.toFixed(2)+'×';if(u==='oct')return(v>0?'+':'')+v.toFixed(1)+' oct';if(u===':1')return v.toFixed(1)+':1';
  return o.st>=1?String(Math.round(v)):v.toFixed(2)}
 function arc(a0,a1){const P=a=>[24+17*Math.sin(a),24-17*Math.cos(a)],[x0,y0]=P(a0),[x1,y1]=P(a1);return`M${x0.toFixed(2)} ${y0.toFixed(2)}A17 17 0 ${Math.abs(a1-a0)>Math.PI?1:0} ${a1>a0?1:0} ${x1.toFixed(2)} ${y1.toFixed(2)}`}
-function knob([k,label,min,max,def,o],obj,onch,undoable){const el=document.createElement('div');el.className='knob';el.tabIndex=0;el.setAttribute('role','slider');el.setAttribute('aria-label',label);el.setAttribute('aria-valuemin',min);el.setAttribute('aria-valuemax',max);el.title=label+' (double-click to reset)';
+function knob([k,label,min,max,def,o],obj,onch,undoable){const el=document.createElement('div');el.className='knob';el.tabIndex=0;el.setAttribute('role','slider');el.setAttribute('aria-label',label);el.setAttribute('aria-valuemin',min);el.setAttribute('aria-valuemax',max);el.title=label+' (double-click to reset, right-click to link a MIDI control)';
  el.innerHTML=`<svg viewBox="0 0 48 48"><path d="${arc(-2.36,2.36)}" stroke="#3a3e49" stroke-width="4" fill="none" stroke-linecap="round"/><path class="ka" stroke="${'#ff5a36'}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="24" cy="24" r="11" fill="#30343e" stroke="#464b57"/><line class="kp" x1="24" y1="24" x2="24" y2="15" stroke="#eeede8" stroke-width="2.5" stroke-linecap="round"/></svg><span class="kv"></span><span class="kl"></span>`;
  el.querySelector('.kl').textContent=label;
  const toN=v=>o.log?Math.log(v/min)/Math.log(max/min):(v-min)/(max-min);
@@ -770,7 +770,7 @@ function knob([k,label,min,max,def,o],obj,onch,undoable){const el=document.creat
  el.addEventListener('pointermove',e=>{if(sy==null||!el.hasPointerCapture(e.pointerId))return;set(fromN(sx+(sy-e.clientY)/(e.shiftKey?700:170)))});
  el.addEventListener('pointerup',()=>sy=null);el.addEventListener('lostpointercapture',()=>sy=null);
  el.addEventListener('wheel',e=>{if(document.activeElement!==el&&performance.now()-hov<350)return;e.preventDefault();const st=o.st&&(max-min)/o.st<=48?o.st:0;set(st?clamp((obj[k]??def)+(e.deltaY<0?st:-st),min,max):fromN(toN(obj[k]??def)+(e.deltaY<0?1:-1)*(e.shiftKey?.005:.025)))},{passive:false});
- el.addEventListener('dblclick',()=>set(def));
+ el.addEventListener('dblclick',()=>set(def));el._setN=x=>set(fromN(x));
  el.addEventListener('keydown',e=>{const m={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(m){e.preventDefault();e.stopPropagation();const st=o.st&&(max-min)/o.st<=48?o.st:0;set(st?clamp((obj[k]??def)+m*st,min,max):fromN(toN(obj[k]??def)+m*(e.shiftKey?.005:.025)))}
   else if(e.key==='Home'||e.key==='End'){e.preventDefault();e.stopPropagation();set(e.key==='Home'?min:max)}});
  draw();return el}
@@ -778,7 +778,7 @@ function field([k,label,opts,,def],obj,onch,undoable){const l=document.createEle
  opts.forEach(x=>{const op=document.createElement('option');op.value=x;op.textContent=x==='sawtooth'?'Saw':x[0].toUpperCase()+x.slice(1);s.appendChild(op)});s.value=obj[k]??def;s.addEventListener('change',()=>{if(undoable)pushUndo();obj[k]=s.value;onch(k,s.value)});return l}
 function panel(box,schema,obj,eng,onch,undoable=true){box.innerHTML='';schema.forEach(([title,items])=>{const vis=items.filter(it=>!eng||!it[5].e||it[5].e.includes(eng));if(!vis.length)return;
  const g=document.createElement('div');g.className='grp';g.innerHTML='<h3></h3><div class="kn"></div>';g.firstChild.textContent=title;const kn=g.lastChild;
- vis.forEach(it=>kn.appendChild(Array.isArray(it[2])?field(it,obj,onch,undoable):knob(it,obj,onch,undoable)));box.appendChild(g)})}
+ vis.forEach(it=>{const el=Array.isArray(it[2])?field(it,obj,onch,undoable):knob(it,obj,onch,undoable);const ctx=MLCTX.get(schema);if(ctx&&!Array.isArray(it[2])){el.dataset.mk=ctx+':'+it[0];if(mlFind(el.dataset.mk))el.classList.add('ml')}kn.appendChild(el)});box.appendChild(g)})}
 function onPatch(k){const tr=cur();if(['rev','dly','cho','pump'].includes(k))applyBus(tr);if(k==='w1'||k==='ftype'||k==='w2'){}save()}
 function renderRack(){const tr=cur();if(!tr)return;$('#rtitle').textContent=S.tab==='sound'?tr.patch.name:S.tab==='fx'?'Effects and master':'Playing options';
  $('#rsub').textContent=S.tab==='sound'?'on '+tr.name:S.tab==='fx'?'shared by all tracks':'for the keyboard and MIDI input';
@@ -856,8 +856,20 @@ window.addEventListener('blur',()=>{[...held.keys()].forEach(release);setPedal(f
 
 /* ---------- MIDI input ---------- */
 let MIDIACC=null;
-function onMidi(ev){const[st,d1,d2]=ev.data,c=st&0xF0;if(c===0x90&&d2>0)press('m'+d1,d1,d2/127);else if(c===0x80||(c===0x90&&d2===0))release('m'+d1);else if(c===0xB0&&d1===64)setPedal(d2>=64);
- else if(c===0xE0)setBend(((d2<<7)|d1)-8192);else if(c===0xB0&&d1===1)setMod(d2/127)}
+/* ---------- MIDI learn: right-click a knob, move a control on the MIDI keyboard, and the two are linked ---------- */
+const MLK='keystage-midilearn',MLCTX=new Map([[SND,'snd'],[FXS,'fx'],[PERF,'perf']]),ML={map:{},learn:null};try{const v=JSON.parse(localStorage.getItem(MLK)||'{}');if(isObj(v))for(const c in v)if(/^\d+:\d+$/.test(c)&&typeof v[c]?.mk==='string')ML.map[c]={mk:v[c].mk.slice(0,40),label:String(v[c].label||'').slice(0,40)}}catch{}
+const mlSave=()=>{try{localStorage.setItem(MLK,JSON.stringify(ML.map))}catch{}},mlFind=mk=>Object.keys(ML.map).find(c=>ML.map[c].mk===mk);
+document.addEventListener('contextmenu',e=>{const el=e.target.closest?.('.knob[data-mk]');if(!el)return;e.preventDefault();const mk=el.dataset.mk,label=el.getAttribute('aria-label'),had=mlFind(mk);
+ if(had){delete ML.map[had];mlSave();el.classList.remove('ml');ML.learn=null;toast(label+' is no longer linked to MIDI control '+had.split(':')[1]);return}
+ ML.learn={mk,label};document.querySelectorAll('.knob.mlw').forEach(k=>k.classList.remove('mlw'));el.classList.add('mlw');toast('Move a knob, slider or pedal on your MIDI keyboard to link it to '+label+'. Right-click again to unlink.')});
+function mlCC(ch,cc,val){const c=ch+':'+cc;if(ML.learn){for(const k in ML.map)if(ML.map[k].mk===ML.learn.mk)delete ML.map[k];ML.map[c]={...ML.learn};mlSave();document.querySelectorAll('.knob.mlw').forEach(k=>{k.classList.remove('mlw');k.classList.add('ml')});toast(`${ML.learn.label} now follows MIDI control ${cc}`,true);ML.learn=null;return true}
+ const m=ML.map[c];if(!m)return false;const x=val/127,el=document.querySelector(`.knob[data-mk="${m.mk}"]`);if(el&&el._setN){el._setN(x);return true}
+ /* not on screen: change the setting directly */
+ const[ctx,k]=m.mk.split(':'),sch=ctx==='snd'?SND:ctx==='fx'?FXS:ctx==='perf'?PERF:null,it=sch?.flatMap(g=>g[1]).find(i=>i[0]===k);if(!it||Array.isArray(it[2]))return true;
+ const[,,min,max,,o]=it;let v=o.log?min*(max/min)**x:min+x*(max-min);if(o.st)v=Math.round(v/o.st)*o.st;v=+v.toFixed(5);const obj=ctx==='snd'?cur()?.patch:ctx==='fx'?S.fx:S.perf;if(!obj||obj[k]===v)return true;
+ undoSoon('k:'+k);obj[k]=v;if(ctx==='snd')onPatch(k);else if(ctx==='fx'){A.mix&&A.mix.update(S.fx);save()}else save();return true}
+function onMidi(ev){const[st,d1,d2]=ev.data,c=st&0xF0;if(c===0x90&&d2>0)press('m'+d1,d1,d2/127);else if(c===0x80||(c===0x90&&d2===0))release('m'+d1);else if(c===0xB0&&ML.learn&&d1!==64&&mlCC(st&15,d1,d2));else if(c===0xB0&&d1===64)setPedal(d2>=64);
+ else if(c===0xE0)setBend(((d2<<7)|d1)-8192);else if(c===0xB0&&ML.map[(st&15)+':'+d1]){mlCC(st&15,d1,d2)}else if(c===0xB0&&d1===1)setMod(d2/127)}
 /* pitch bend and modulation wheel from a MIDI keyboard: they bend and add vibrato to the notes being played live */
 const WH={bend:0,mod:0,lfo:null,dep:null,vs:new Set()};
 function wheelNodes(){const ctx=A.ctx;if(!WH.lfo||WH.lfo.context!==ctx){WH.lfo=ctx.createOscillator();WH.lfo.frequency.value=5.6;WH.dep=ctx.createGain();WH.dep.gain.value=WH.mod*45;WH.lfo.connect(WH.dep);WH.lfo.start();WH.vs.clear()}}
@@ -1970,7 +1982,7 @@ function songResults(){const r=SG.res;if(!r)return;const m=Math.floor(r.dur/60),
   const names=here.length?here.map(c=>c.n):last?['%']:['–'];rows.push(`<button class="cs" data-b="${a}" title="Bar ${b+1}"><small>${b+1}</small>${names.map(esc).join(' ')}</button>`)}
  $('#sgsheet').innerHTML=rows.join('');sectionOpts($('#sgsec'),S.tracks[0])}
 $('#sgsheet').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;$('#dsong').close();seek(+b.dataset.b);R.x0=Math.max(0,+b.dataset.b-1);drawRoll();if(!T.on)play(false)};
-$('#sgsheet2').onclick=()=>openSheet();$('#lpsheet').onclick=()=>openSheet();$('#sgplay').onclick=()=>{$('#dsong').close();seek(0);R.x0=0;play(false)};
+$('#sgsheet2').onclick=()=>openSheet();$('#sggt').onclick=()=>openGuitar('chords');$('#lpsheet').onclick=()=>openSheet();$('#sgplay').onclick=()=>{$('#dsong').close();seek(0);R.x0=0;play(false)};
 $('#sgpr').onclick=e=>{const b=e.target.closest('[data-pr]');if(!b)return;const k=b.dataset.pr,f=n=>S.tracks.find(t=>t.name===n),trs=k==='both'?[f('Right hand'),f('Left hand')].filter(Boolean):[f(k)].filter(Boolean);
  if(!trs.some(t=>t.notes.length))return toast('That part has no notes');const[a,z]=$('#sgsec').value.split(':').map(Number);practise(trs,a,z)};
 $('#sgarr').onchange=e=>{const v=ARRS.includes(e.target.value)?e.target.value:'song';try{localStorage.setItem(ARRK,v)}catch{}if(SG.last){const sec=$('#sgsec').value;songBuild(v);$('#sgsec').value=sec;if($('#sgsec').selectedIndex<0)$('#sgsec').selectedIndex=0}};
