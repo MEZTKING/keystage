@@ -47,6 +47,8 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   above each line and a guitar shape for every chord.
 * **Capture** (Ctrl+Shift+R): forgot to press record? Capture turns what you just played into a new
   track, on the beat if the song was playing.
+* **Arranging**: right-click the ruler above the piano roll (or use the Edit menu) to insert an
+  empty bar, repeat the looped bars or delete them, in every track, chord, lyric and recording at once.
 * **Editing**: a velocity lane under the piano roll (drag across it), the chord you are holding is
   named as you play, Turn into notes on a vocal track writes a sung, hummed or imported tune out on
   a new instrument track, Track → Import audio puts any recording on a track, and a mixer

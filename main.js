@@ -256,7 +256,11 @@ function buildMenu() {
       item('Humanize', 'humanize'),
       item('Move selection up a semitone', 'transup', 'CmdOrCtrl+Up'),
       item('Move selection down a semitone', 'transdown', 'CmdOrCtrl+Down'),
-      item('Delete selected notes', 'delete', 'Delete')
+      item('Delete selected notes', 'delete', 'Delete'),
+      { type: 'separator' },
+      item('Insert an empty bar at the playhead', 'insertbar'),
+      item('Repeat the looped bars (or the bar at the playhead)', 'dupbars'),
+      item('Delete the looped bars (or the bar at the playhead)', 'delbars')
     ] },
     { label: '&Track', submenu: [
       item('Compose…', 'compose', 'CmdOrCtrl+G'),

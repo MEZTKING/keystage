@@ -566,7 +566,7 @@ function voxRowClick(e,row){const j=+row.dataset.v,t=S.vox[j];if(!t)return;
  if(e.target.matches('.more')){const r=e.target.getBoundingClientRect();openVMenu(j,r.left,r.bottom+4);return}
  if(j!==S.vsel)voxSelect(j)}
 function voxRowInput(e,row){const t=S.vox[+row.dataset.v];if(!t)return;if(e.target.matches('.tv')){undoSoon('vv'+t.id);t.vol=+e.target.value;applyBus(t)}else if(e.target.matches('.tn')){undoSoon('vn'+t.id);t.name=e.target.value.slice(0,40);if(S.vox[S.vsel]===t)$('#rtitle').textContent=t.name}save()}
-function openVMenu(j,x,y){tmenu.dataset.v=j;delete tmenu.dataset.i;const t=S.vox[j];
+function openVMenu(j,x,y){tmenu.dataset.v=j;delete tmenu.dataset.i;delete tmenu.dataset.r;const t=S.vox[j];
  tmenu.innerHTML=`<div class="sw" aria-label="Colour">${COLORS.map(c=>`<button role="menuitem" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"${c===t.color?' class="on"':''}></button>`).join('')}</div><button role="menuitem" data-a="vnotes"${t.clips.length?'':' disabled'}>Turn into notes</button><button role="menuitem" data-a="vclr"${t.clips.length?'':' disabled'}>Delete all takes</button><button role="menuitem" data-a="vdel">Delete vocal track</button>`;
  tmenu.hidden=false;const r=tmenu.getBoundingClientRect();tmenu.style.left=Math.max(4,Math.min(x,innerWidth-r.width-8))+'px';tmenu.style.top=Math.max(4,Math.min(y,innerHeight-r.height-8))+'px';tmenu.querySelector('button:not([disabled])').focus()}
 function voxMenu(b){const j=+tmenu.dataset.v,t=S.vox[j];tmenu.hidden=true;if(!t)return;
@@ -643,6 +643,21 @@ function chordFromNotes(ns){if(!ns.length)return'';const lo=Math.min(...ns),pcs=
  for(const pass of[0,1])for(const r of pcs){const iv=key(pcs.map(p=>(p-r+12)%12));for(const[q,t]of CHT){const tt=pass?t.filter(x=>x!==7):t;if(pass&&(tt.length===t.length||tt.length<3))continue;if(key(tt)!==iv)continue;const sc=(r===bass?2:0)-pass*3-t.length*.01;if(!best||sc>best.sc)best={sc,r,q}}}
  if(!best)return'';return FLATS[best.r]+best.q+(best.r===bass?'':'/'+FLATS[bass])}
 let lchT=0;function liveChord(){cancelAnimationFrame(lchT);lchT=requestAnimationFrame(()=>{const ns=[];downN.forEach(d=>ns.push(...d.n));if(pedal)A.sus.forEach(o=>ns.push(o.n));$('#lchord').textContent=chordFromNotes(ns)})}
+/* ---------- arranging: insert, duplicate or delete whole bars in every track at once ---------- */
+function barRange(){return S.loop.on?[S.loop.a,S.loop.b]:(()=>{const a=Math.floor(Math.max(0,S.head)/S.sig)*S.sig;return[a,a+S.sig]})()}
+function shiftFrom(p,dt){const mv=o=>{if(o.t!=null&&o.t>=p-1e-6)o.t=Math.max(0,o.t+dt)};S.tracks.forEach(t=>t.notes.forEach(mv));S.chords.forEach(mv);S.lyr.forEach(mv);S.vox.forEach(v=>v.clips.forEach(mv))}
+/* a recording that runs across p becomes two clips, so its audio can move with the bars */
+function clipCut(p){const s=spb();S.vox.forEach(v=>{const add=[];v.clips.forEach(c=>{if(c.t<p-1e-6&&c.t+c.l/s>p+1e-6){const d=(p-c.t)*s;add.push({...c,t:p,o:c.o+d,l:c.l-d});c.l=d}});v.clips.push(...add)})}
+const barsTxt=(a,b)=>{const x=a/S.sig+1,y=b/S.sig;return y-x<1e-6?'bar '+x:'bars '+x+'–'+y};
+function insertBar(){if(T.on)stop();const a=Math.floor(Math.max(0,S.head)/S.sig)*S.sig;pushUndo();clipCut(a);shiftFrom(a,S.sig);if(S.loop.a>=a){S.loop.a+=S.sig;S.loop.b+=S.sig}else if(S.loop.b>a)S.loop.b+=S.sig;
+ renderAll();drawRoll();save();toast('Inserted an empty bar at bar '+(a/S.sig+1),true)}
+function dupBars(){if(T.on)stop();const[a,b]=barRange(),L=b-a,inR=o=>o.t>=a-1e-6&&o.t<b-1e-6;pushUndo();clipCut(a);clipCut(b);
+ const cp=S.tracks.map(t=>t.notes.filter(inR).map(n=>({...n,d:Math.min(n.d,b-n.t),t:n.t+L}))),ch=S.chords.filter(inR).map(c=>({...c,t:c.t+L})),ly=S.lyr.filter(l=>l.t!=null&&inR(l)).map(l=>({...l,t:l.t+L})),s=spb(),vc=S.vox.map(v=>v.clips.filter(c=>inR(c)&&c.t+c.l/s<=b+1e-6).map(c=>({...c,t:c.t+L})));
+ shiftFrom(b,L);S.tracks.forEach((t,i)=>{t.notes.push(...cp[i]);if(t.notes.length>MAXN)t.notes.length=MAXN});S.chords.push(...ch);S.chords.sort((x,y)=>x.t-y.t);S.lyr.push(...ly);S.lyr.sort((x,y)=>(x.t??1e9)-(y.t??1e9));S.vox.forEach((v,i)=>v.clips.push(...vc[i]));
+ if(S.loop.on){S.loop.a=b;S.loop.b=b+L}renderAll();drawRoll();save();toast('Repeated '+barsTxt(a,b)+(S.loop.on?'; the loop moved to the copy':''),true)}
+function delBars(){if(T.on)stop();const[a,b]=barRange(),L=b-a,inR=o=>o.t>=a-1e-6&&o.t<b-1e-6;pushUndo();clipCut(a);clipCut(b);
+ S.tracks.forEach(t=>{t.notes=t.notes.filter(n=>!inR(n));t.notes.forEach(n=>{if(n.t<a&&n.t+n.d>a)n.d=Math.max(1/32,a-n.t)})});S.chords=S.chords.filter(c=>!inR(c));S.lyr=S.lyr.filter(l=>l.t==null||!inR(l));S.vox.forEach(v=>{v.clips=v.clips.filter(c=>!inR(c))});
+ shiftFrom(b,-L);R.sel.clear();if(S.loop.on){S.loop.on=false}renderAll();drawRoll();save();toast('Deleted '+barsTxt(a,b)+' and closed the gap',true)}
 /* ---------- capture: Keystage keeps what you play, so a good idea can become a track after the fact ---------- */
 const CAP={ev:[],open:new Map()};
 function capOn(id,get,vel){if(!A.ctx||(T.on&&T.rec))return;queueMicrotask(()=>{const ns=get();if(!ns.length)return;const now=A.ctx.currentTime,b=T.on?beatAt(now):null,list=ns.map(n=>({n,v:vel,t0:now,t1:null,b0:b,b1:null}));CAP.ev.push(...list);CAP.open.set(id,list);if(CAP.ev.length>6000)CAP.ev.splice(0,CAP.ev.length-5000)})}
@@ -919,11 +934,11 @@ $('#trks').addEventListener('input',e=>{const row=e.target.closest('.trk');if(ro
 $('#trks').addEventListener('keydown',e=>{if(e.target.matches('.tn')&&(e.key==='Enter'||e.key==='Escape')){e.preventDefault();e.target.blur()}});
 function deleteTrack(i){if(S.tracks.length===1)return toast('A song needs at least one track');pushUndo();S.tracks.splice(i,1);S.sel=clamp(S.sel>=i?S.sel-1:S.sel,0,S.tracks.length-1);R.sel.clear();renderAll();keyLabels(false);save();toast('Track deleted',true)}
 const tmenu=document.createElement('div');tmenu.className='menu';tmenu.hidden=true;tmenu.setAttribute('role','menu');document.body.appendChild(tmenu);
-function openTMenu(i,x,y){tmenu.dataset.i=i;delete tmenu.dataset.v;const t=S.tracks[i];
+function openTMenu(i,x,y){tmenu.dataset.i=i;delete tmenu.dataset.v;delete tmenu.dataset.r;const t=S.tracks[i];
  tmenu.innerHTML=`<button role="menuitem" data-a="dup">Duplicate track</button><button role="menuitem" data-a="up"${i?'':' disabled'}>Move up</button><button role="menuitem" data-a="down"${i<S.tracks.length-1?'':' disabled'}>Move down</button><div class="sw" aria-label="Colour">${COLORS.map(c=>`<button role="menuitem" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"${c===t.color?' class="on"':''}></button>`).join('')}</div><button role="menuitem" data-a="del">Delete track</button>`;
  tmenu.hidden=false;const r=tmenu.getBoundingClientRect();tmenu.style.left=Math.max(4,Math.min(x,innerWidth-r.width-8))+'px';tmenu.style.top=Math.max(4,Math.min(y,innerHeight-r.height-8))+'px';tmenu.querySelector('button:not([disabled])').focus()}
 $('#trks').addEventListener('contextmenu',e=>{const row=e.target.closest('.trk');if(!row||e.target.matches('input.tn'))return;e.preventDefault();row.dataset.v!=null?openVMenu(+row.dataset.v,e.clientX,e.clientY):openTMenu(+row.dataset.i,e.clientX,e.clientY)});
-tmenu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(tmenu.dataset.v!=null)return voxMenu(b);const i=+tmenu.dataset.i,t=S.tracks[i];tmenu.hidden=true;if(!t)return;
+tmenu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(tmenu.dataset.r!=null){tmenu.hidden=true;return({ins:insertBar,dup:dupBars,del:delBars})[b.dataset.a]?.()}if(tmenu.dataset.v!=null)return voxMenu(b);const i=+tmenu.dataset.i,t=S.tracks[i];tmenu.hidden=true;if(!t)return;
  if(b.dataset.c){pushUndo();t.color=b.dataset.c;renderTracks();drawRoll();save();return}
  const a=b.dataset.a;
  if(a==='dup'){if(S.tracks.length>=MAXTR)return toast('A song can have up to '+MAXTR+' tracks');pushUndo();const c=structuredClone(t);c.id=uid++;c.name=(t.name+' copy').slice(0,40);c.solo=false;S.tracks.splice(i+1,0,c);S.sel=i+1;applyBus(c);R.sel.clear();renderAll();save();toast('Track duplicated')}
@@ -973,7 +988,9 @@ const cleanLyr=a=>Array.isArray(a)?a.filter(l=>isObj(l)&&typeof l.x==='string').
 const cleanMarks=a=>Array.isArray(a)?a.filter(c=>isObj(c)&&typeof c.n==='string').slice(0,5000).map(c=>({t:nf(c.t,0,0,MAXB),n:c.n.slice(0,12)})):[];
 function hit(x,y){const tr=cur(),n=nOf(y);for(let i=tr.notes.length-1;i>=0;i--){const o=tr.notes[i];if(o.n===n){const x0=xOf(o.t),x1=x0+Math.max(3,o.d*R.ppb-1);if(x>=x0&&x<=x1)return{note:o,edge:x>x1-7&&o.d*R.ppb>14}}}return null}
 const prevN=(n,v)=>{const tr=cur();if(!tr)return;audio();const vo=startVoice(tr,n,v,A.ctx.currentTime);vo.stop(A.ctx.currentTime+.25)};
-cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('contextmenu',e=>{e.preventDefault();const r=cv.getBoundingClientRect();if(e.clientY-r.top>=RH)return;const b=Math.max(0,bOf(e.clientX-r.left));if(!S.loop.on||b<S.loop.a||b>=S.loop.b){S.head=b;updPos(b)}
+ const[a,z]=barRange(),lab=barsTxt(a,z);tmenu.dataset.r='1';delete tmenu.dataset.v;tmenu.innerHTML=`<button role="menuitem" data-a="ins">Insert an empty bar before bar ${Math.floor(S.head/S.sig)+1}</button><button role="menuitem" data-a="dup">Repeat ${lab}</button><button role="menuitem" data-a="del">Delete ${lab}</button>`;
+ tmenu.hidden=false;const m=tmenu.getBoundingClientRect();tmenu.style.left=Math.max(4,Math.min(e.clientX,innerWidth-m.width-8))+'px';tmenu.style.top=Math.max(4,Math.min(e.clientY,innerHeight-m.height-8))+'px';tmenu.querySelector('button').focus()});
 cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;unfocus();
  if(y<RH){if(e.button!==0)return;cv.setPointerCapture(e.pointerId);const b=Math.max(0,bOf(x));if(e.shiftKey){const s=Math.floor(b/S.sig)*S.sig;R.drag={mode:'loop',s};pushUndo();S.loop={on:true,a:s,b:s+S.sig};ui()}else{R.drag={mode:'seek',b};if(T.on){S.head=b;updPos(b)}else seek(b)}drawRoll();return}
  if(S.vsel>=0&&S.vox[S.vsel])return voxDown(e,x,y);
@@ -2607,7 +2624,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
  play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),loop:()=>$('#loop').click(),panic,
- audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),capture:()=>capture(),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
+ audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),insertbar:insertBar,dupbars:dupBars,delbars:delBars,capture:()=>capture(),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});
