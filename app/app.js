@@ -85,7 +85,7 @@ const GMI=[[2,'Electric Grand',2],[4,'Tine Piano',2],[5,'FM Piano',2],[6,'Harpsi
  [104,'Sitar',10],[105,'Banjo',10],[106,'Shamisen',10],[107,'Koto',10],[108,'Thumb Piano',10],[109,'Bagpipe',10],[110,'Fiddle',10],[111,'Shanai',10],
  [112,'Tinkle Bell',9],[113,'Agogo',11],[114,'Steel Drums',10],[115,'Woodblock',11],[116,'Taiko Drum',11,.3],[117,'Melodic Tom',11],[118,'Synth Drum',11],[119,'Reverse Cymbal',11],
  [120,'Guitar Fret Noise',12],[121,'Breath Noise',12],[122,'Seashore',12],[123,'Bird Tweet',12],[124,'Telephone Ring',12],[125,'Helicopter',12],[126,'Applause',12],[127,'Gunshot',12]];
-GMI.forEach(([prog,name,c,rev])=>{FACTORY.push({...BASE,engine:'gm',name,prog,a:.001,r:.3,tone:.85,width:.5,rev:rev??.2,cho:0});PCAT[name]=c});
+GMI.forEach(([prog,name,c,rev])=>{FACTORY.push({...BASE,engine:'gm',name,prog,a:.001,r:1,tone:1,rev:rev??.2,cho:0});PCAT[name]=c});
 FACTORY.push(...[{name:'Studio Kit',real:1,tone:.75,rev:.12,vol:.9},{name:'Big Room Kit',real:1,tune:-1,dmul:1.2,tone:.65,rev:.32,vol:.9},{name:'Tight Studio Kit',real:1,tune:1,dmul:.7,tone:.85,rev:.08,vol:.9}].map(p=>({...BASE,engine:'drums',dmul:1,tune:0,...p})));
 ['Studio Kit','Big Room Kit','Tight Studio Kit'].forEach(n=>PCAT[n]=11);
 const isReal=p=>p.engine==='gm'||p.engine==='grand'||(p.engine==='drums'&&p.real);
@@ -96,7 +96,7 @@ const ENGL={gm:'S',grand:'G',piano:'P',epiano:'E',organ:'O',analog:'A',pluck:'K'
 const WAVES=['sawtooth','square','triangle','sine'];
 const DRUMN=['Kick','Rim','Snare','Clap','Snare 2','Low tom','Closed hat','Mid tom','Pedal hat','High tom','Open hat','Crash'];
 const SND=[
- ['Character',[['tone','Brightness',0,1,.6,{u:'%',e:'PEKFDGS'}],['hard','Hammer',0,1,.5,{u:'%',e:'P'}],['str','Detune',0,6,1.2,{u:'ct',e:'P'}],['width','Stereo',0,1,.5,{u:'%',e:'PKGS'}],['dlen','Length',.2,3,1,{u:'×',e:'PK'}],['index','FM depth',0,10,2,{e:'EF'}],['ratio','Mod ratio',.5,12,3.5,{st:.01,e:'F'}],['tine','Tine',0,1,.4,{u:'%',e:'E'}],['trem','Tremolo',0,1,0,{u:'%',e:'E'}],['damp','Damping',0,1,.5,{u:'%',e:'K'}],['body','Body',0,1,.5,{u:'%',e:'K'}],['tune','Tune',-12,12,0,{u:'st',st:1,e:'D'}],['dmul','Decay',.25,3,1,{u:'×',e:'D'}]]],
+ ['Character',[['tone','Brightness',0,1,.6,{u:'%',e:'PEKFDGS'}],['hard','Hammer',0,1,.5,{u:'%',e:'P'}],['str','Detune',0,6,1.2,{u:'ct',e:'P'}],['width','Stereo',0,1,.5,{u:'%',e:'PKG'}],['dlen','Length',.2,3,1,{u:'×',e:'PK'}],['index','FM depth',0,10,2,{e:'EF'}],['ratio','Mod ratio',.5,12,3.5,{st:.01,e:'F'}],['tine','Tine',0,1,.4,{u:'%',e:'E'}],['trem','Tremolo',0,1,0,{u:'%',e:'E'}],['damp','Damping',0,1,.5,{u:'%',e:'K'}],['body','Body',0,1,.5,{u:'%',e:'K'}],['tune','Tune',-12,12,0,{u:'st',st:1,e:'D'}],['dmul','Decay',.25,3,1,{u:'×',e:'D'}]]],
  ['Drawbars',['16′','5⅓′','8′','4′','2⅔′','2′','1⅗′','1⅓′','1′'].map((l,i)=>['b'+i,l,0,8,i<3?8:0,{st:1,e:'O'}])],
  ['Organ',[['perc','Percussion',0,1,0,{u:'%',e:'O'}],['click','Key click',0,1,.3,{u:'%',e:'O'}],['rot','Rotary',0,1,0,{u:'%',e:'O'}]]],
  ['Oscillators',[['w1','Osc 1',WAVES,null,'sawtooth',{e:'A'}],['w2','Osc 2',WAVES,null,'sawtooth',{e:'A'}],['mix2','Osc 2 mix',0,1,.5,{u:'%',e:'A'}],['semi2','Osc 2 tune',-24,24,0,{u:'st',st:1,e:'A'}],['cent2','Osc 2 fine',-50,50,7,{u:'ct',st:1,e:'A'}],['uni','Unison',1,7,1,{st:1,e:'A'}],['spread','Spread',0,50,12,{u:'ct',e:'A'}],['sub','Sub',0,1,0,{u:'%',e:'A'}],['noise','Noise',0,1,0,{u:'%',e:'A'}]]],
@@ -198,9 +198,143 @@ ENG.grand=(ctx,out,n,vel,t,p)=>{if(GR.st!==2){grandLoad();return ENG.piano(ctx,o
  const v=new Voice(ctx,out,t,p,n,vel),L=GR.lay[vel<.4?0:vel<.75?1:2],r=GR.near[n],s=ctx.createBufferSource();s.buffer=L.get(r);s.playbackRate.value=2**((n-r)/12);
  const lp=v.filt('lowpass',clamp(700*2**(p.tone*5)*(.55+.45*vel),300,20000),.5,v.amp);s.connect(lp);s.start(t);v.srcs.push(s);
  const pk=.74*p.vol*(.45+.55*vel);v.env(v.amp.gain,0,pk,p.a,.05,pk,p.r);v.natural(t+s.buffer.duration/s.playbackRate.value);return v};
-/* recorded instruments (General MIDI programs); until their recordings are loaded a synth sound of the same family stands in */
-const GMSUB=pg=>pg<8?'Electric Piano':pg<16?(pg===12||pg===13?'Marimba':'Vibraphone'):pg<24?'Drawbar Organ':pg<32?(pg===24?'Nylon Guitar':'Steel Guitar'):pg<40?'Synth Bass':pg<46?'Cello Section':pg===46?'Harp':pg<52?'Strings':pg<56?'Choir Pad':pg<64?'Brass':pg<80?'Synth Lead':pg<88?'Synth Lead':pg<104?'Warm Pad':pg<112?'Steel Guitar':pg<120?'Marimba':'Warm Pad';
-ENG.gm=(ctx,out,n,vel,t,p)=>{const f=FACTORY.find(x=>x.name===GMSUB(p.prog))||FACTORY[0];return ENG[f.engine](ctx,out,n,vel,t,{...f,vol:p.vol,a:Math.max(f.a,p.a),tone:f.tone*(.5+.6*p.tone)})};
+/* ---------- recorded instruments: General MIDI programs from the MuseScore General bank (SoundFont 3 files in vendor/gm/, one per group of instruments that share recordings) ---------- */
+const SF_DEF=(()=>{const d=new Array(60).fill(0);d[8]=13500;for(const i of[21,23,25,26,27,28,30,33,34,35,36,38])d[i]=-12000;d[46]=d[47]=d[58]=-1;d[56]=100;return d})();
+const SF_INST_ONLY=new Set([0,1,2,3,4,12,45,46,47,50,54,57,58]);/* generators that are not allowed at preset level */
+const sfClamp=(v,a,b)=>v<a?a:v>b?b:v,sfTc=(v,max=8000)=>v<=-12000?.001:2**(Math.min(v,max)/1200),sfTc0=v=>v<=-12000?0:sfTc(v,5000),sfHz=c=>8.176*2**(c/1200);
+
+/* Modulators [source, destination generator, amount, amount source, transform]. Only note-on velocity (2) and key number (3) are live sources here
+   (MIDI controllers rest at neutral), which is what this kind of bank uses to shape loudness, brightness and attack by velocity.
+   Default: velocity -> attenuation, 960 cB concave (gain = velocity squared); an instrument modulator with the same identity replaces it, a preset one adds. */
+const SF_DEFMOD=[[0x502,48,960,0,0]];
+const sfModMerge=(a,b)=>a.filter(x=>!b.some(y=>y[0]===x[0]&&y[1]===x[1]&&y[3]===x[3]&&y[4]===x[4])).concat(b);
+const sfModOk=m=>m[2]&&m[1]<60&&!m[4]&&[m[0],m[3]].every(s=>!(s&128)&&[0,2,3].includes(s&127))&&(m[0]&127);
+function sfSrc(s,vel,key){const i=s&127;if(!i)return 1;let n=i===2?vel:key/127;if(s&256)n=1-n;if(s&512)n=2*n-1;
+ const a=Math.abs(n),t=s>>10,cc=x=>x>=1?1:Math.min(1,-(40/96)*Math.log10(1-x)),f=t===1?cc(a):t===2?1-cc(1-a):t===3?(a>=.5?1:0):a;return n<0?-f:f}
+
+/* One playable zone from the resolved generator array g (instrument value + preset offset), ranges and sample header */
+function sfZone(g,kr,vr,s,mods){return{keyLo:kr[0],keyHi:kr[1],velLo:vr[0],velHi:vr[1],sample:s,mods,
+ root:g[58]>=0?g[58]:s.pitch>127?60:s.pitch,tune:g[51]*100+g[52]+s.corr,scale:g[56],keynum:g[46],velocity:g[47],
+ mode:g[54]&3,loopStart:s.loopStart+g[2]+g[45]*32768,loopEnd:s.loopEnd+g[3]+g[50]*32768,startOff:Math.max(0,g[0]+g[4]*32768),
+ delay:sfTc0(g[33]),attack:sfTc(g[34]),hold:sfTc0(g[35]),decay:sfTc(g[36]),sustain:sfClamp(g[37],0,1440),release:sfTc(g[38]),keyHold:g[39],keyDecay:g[40],
+ atten:sfClamp(g[48],0,1440),pan:sfClamp(g[17],-500,500)/500,fc:sfClamp(g[8],1500,13500),q:sfClamp(g[9],0,960),excl:g[57],reverb:g[16]/1000,chorus:g[15]/1000,
+ vib:{toPitch:g[6],delay:sfTc0(g[23]),freq:sfHz(g[24])},lfo:{toPitch:g[5],toFc:g[10],toVol:g[13],delay:sfTc0(g[21]),freq:sfHz(g[22])},
+ menv:{toPitch:g[7],toFc:g[11],delay:sfTc0(g[25]),attack:sfTc(g[26]),hold:sfTc0(g[27]),decay:sfTc(g[28]),sustain:1-sfClamp(g[29],0,1000)/1000,release:sfTc(g[30])}}}
+
+/* ArrayBuffer of a .sf2/.sf3 -> {name,sf3,samples[],instruments[],presets[{bank,program,name,zones[]}]} (no audio decoded yet) */
+function sfParse(ab){const dv=new DataView(ab),u8=new Uint8Array(ab),ch={},u16=o=>dv.getUint16(o,true),i16=o=>dv.getInt16(o,true),u32=o=>dv.getUint32(o,true);
+ const str=(o,n)=>{let s='';for(let i=0;i<n&&u8[o+i];i++)s+=String.fromCharCode(u8[o+i]);return s.trim()};
+ (function walk(o,e){while(o+8<=e){const id=str(o,4),sz=u32(o+4);if(id==='RIFF'||id==='LIST')walk(o+12,Math.min(e,o+8+sz));else ch[id]={o:o+8,n:sz};o+=8+sz+(sz&1)}})(0,ab.byteLength);
+ for(const k of['phdr','pbag','pgen','inst','ibag','igen','shdr','smpl'])if(!ch[k])throw new Error('SoundFont: chunk '+k+' is missing');
+ const samples=[];for(let o=ch.shdr.o,e=o+ch.shdr.n-46;o<e;o+=46){const type=u16(o+44);
+  samples.push({name:str(o,20),start:u32(o+20),end:u32(o+24),loopStart:u32(o+28),loopEnd:u32(o+32),rate:u32(o+36)||44100,pitch:u8[o+40],corr:dv.getInt8(o+41),link:u16(o+42),type,ogg:!!(type&16),buf:null})}
+ const sf3=samples.some(s=>s.ogg);
+ for(const s of samples)if(!s.ogg){s.loopStart-=s.start;s.loopEnd-=s.start}/* SF2: absolute sample points -> relative, as SF3 stores them */
+ /* zones of bags b0..b1: {generator: amount}; `last` is the generator that ends a real zone (41 instrument / 53 sampleID); a first zone without it is the global zone */
+ const zones=(bag,gen,mod,b0,b1,last)=>{let glob={mods:[]};const out=[];for(let b=b0;b<b1;b++){const z={mods:[]},bo=ch[bag].o+b*4;
+   if(ch[mod])for(let m=u16(bo+2),m1=u16(bo+6);m<m1;m++){const o=ch[mod].o+m*10;z.mods.push([u16(o),u16(o+2),i16(o+4),u16(o+6),u16(o+8)])}
+   for(let g=u16(bo),g1=u16(bo+4);g<g1;g++){const o=ch[gen].o+g*4,op=u16(o);z[op]=op===43||op===44?[u8[o+2],u8[o+3]]:op===41||op===53?u16(o+2):i16(o+2)}
+   if(z[last]!==undefined)out.push(z);else if(b===b0)glob=z}
+  return out.map(z=>({...glob,...z,mods:sfModMerge(glob.mods,z.mods)}))};
+ const instruments=[];for(let i=0,o=ch.inst.o;i<ch.inst.n/22-1;i++,o+=22)instruments.push({name:str(o,20),zones:zones('ibag','igen','imod',u16(o+20),u16(o+42),53).filter(z=>samples[z[53]]).map(z=>{
+   const g=SF_DEF.slice();for(const k in z)if(k<60&&k!=43&&k!=44)g[k]=z[k];return{g,kr:z[43]||[0,127],vr:z[44]||[0,127],s:samples[z[53]],mods:sfModMerge(SF_DEFMOD,z.mods)}})});
+ const presets=[];for(let i=0,o=ch.phdr.o;i<ch.phdr.n/38-1;i++,o+=38){const pr={name:str(o,20),program:u16(o+20),bank:u16(o+22),zones:[]};
+  for(const pz of zones('pbag','pgen','pmod',u16(o+24),u16(o+62),41)){const ins=instruments[pz[41]],pk=pz[43]||[0,127],pv=pz[44]||[0,127];if(!ins)continue;
+   for(const iz of ins.zones){const kr=[Math.max(pk[0],iz.kr[0]),Math.min(pk[1],iz.kr[1])],vr=[Math.max(pv[0],iz.vr[0]),Math.min(pv[1],iz.vr[1])];if(kr[0]>kr[1]||vr[0]>vr[1])continue;
+    const g=iz.g.slice();for(const k in pz)if(k<60&&k!=41&&k!=43&&k!=44&&!SF_INST_ONLY.has(+k))g[k]+=pz[k];
+    pr.zones.push(sfZone(g,kr,vr,iz.s,iz.mods.concat(pz.mods).filter(sfModOk)))}}
+  presets.push(pr)}
+ presets.sort((a,b)=>a.bank-b.bank||a.program-b.program);
+ return{name:ch.INAM?str(ch.INAM.o,ch.INAM.n):'',sf3,samples,instruments,presets,data:ab,smpl:ch.smpl.o}}
+
+const sfPreset=(bank,bk,prog)=>bank.presets.find(p=>p.bank===bk&&p.program===prog)||bank.presets.find(p=>(p.bank===128)===(bk===128)&&p.program===prog)||bank.presets.find(p=>(p.bank===128)===(bk===128))||bank.presets[0];
+
+/* Chromium (ffmpeg) trims too much from the end of a short Ogg stream whose audio sits in one page, and refuses very short ones.
+   Clearing the end-of-stream flag of the last page (and redoing its checksum) makes it return every decoded frame; the real length is the
+   last page's granule position, which is returned. Checked against libvorbis for every sample of the bank. */
+const SF_CRC=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let r=i<<24;for(let k=0;k<8;k++)r=r&0x80000000?(r<<1)^0x04c11db7:r<<1;t[i]=r>>>0}return t})();
+function sfOggFix(u){let o=0,last=-1,len=0;while(o+27<=u.length&&u[o]===79&&u[o+1]===103){const n=u[o+26];let l=27+n;for(let i=0;i<n;i++)l+=u[o+27+i];if(o+l>u.length)break;last=o;len=l;o+=l}
+ if(last<0)return 0;const dv=new DataView(u.buffer,u.byteOffset+last,len),frames=dv.getUint32(6,true)+dv.getUint32(10,true)*2**32;
+ if(u[last+5]&4){u[last+5]&=~4;dv.setUint32(22,0,true);let c=0;for(let i=last;i<last+len;i++)c=((c<<8)^SF_CRC[(c>>>24)^u[i]])>>>0;dv.setUint32(22,c,true)}
+ return frames}
+/* Decode the samples used by `presets` (default: all) once each. Every sample is decoded at its own sample rate
+   (an OfflineAudioContext per rate), so the loop points stay exact sample frames and no memory is wasted on upsampling. */
+const SF_DC={};
+function sfDecode(ctx,bank,presets){const all=new Set();
+ for(const p of presets||bank.presets)for(const z of p.zones){const s=z.sample;if(s.buf)continue;if(s.pending){all.add(s.pending);continue}
+  let dc=ctx;try{dc=SF_DC[s.rate]||(SF_DC[s.rate]=new OfflineAudioContext(1,1,s.rate))}catch(e){}
+  if(s.ogg){const u=new Uint8Array(bank.data.slice(bank.smpl+s.start,bank.smpl+s.end)),frames=sfOggFix(u);
+   all.add(s.pending=dc.decodeAudioData(u.buffer).then(b=>{s.frames=Math.min(frames||b.length,b.length);for(let c=0;c<b.numberOfChannels;c++)b.getChannelData(c).fill(0,s.frames);s.buf=b;s.pending=null},
+    e=>{s.pending=null;console.warn('sf3: sample '+s.name+' could not be decoded',e)}))}
+  else{const n=s.end-s.start,b=dc.createBuffer(1,Math.max(1,n),s.rate),d=b.getChannelData(0),i=new Int16Array(bank.data,bank.smpl+s.start*2,n);for(let k=0;k<n;k++)d[k]=i[k]/32768;s.buf=b;s.frames=n}}
+ return Promise.all(all)}
+/* Parse and decode. With `only` (array of presets is chosen by a filter function preset=>bool) the rest can be decoded later with sfDecode; otherwise the file bytes are released. */
+async function sfLoad(ctx,ab,only){const bank=sfParse(ab);await sfDecode(ctx,bank,only?bank.presets.filter(only):null);if(!only){bank.data=null}return bank}
+
+/* Volume envelope on an AudioParam, SoundFont style: delay, linear attack, hold, decay linear in dB to the sustain level, release linear in dB (100 dB per release time) */
+function sfEnv(g,t0,pk,z,key,att,dmul){const hold=z.hold*2**((60-key)*z.keyHold/1200),dec=z.decay*dmul*2**((60-key)*z.keyDecay/1200),sus=Math.max(1e-5,10**(-z.sustain/200));
+ const tA=t0+z.delay,tH=tA+att,tD=tH+hold,dT=dec*Math.min(z.sustain,1000)/1000,tS=tD+dT;
+ const val=t=>t<=tA?0:t<tH?pk*(t-tA)/att:t<=tD?pk:t<tS?pk*sus**((t-tD)/dT):pk*sus;
+ const sched=T=>{g.setValueAtTime(0,t0);if(T<=tA)return;g.setValueAtTime(0,tA);if(T<tH)return g.linearRampToValueAtTime(val(T),T);g.linearRampToValueAtTime(pk,tH);
+  if(T<=tD)return g.setValueAtTime(pk,T);g.setValueAtTime(pk,tD);if(T<tS)return g.exponentialRampToValueAtTime(val(T),T);if(dT>0)g.exponentialRampToValueAtTime(pk*sus,tS);if(T<Infinity)g.setValueAtTime(pk*sus,T)};
+ sched(Infinity);
+ return{tS,release(t,r){r=Math.max(r,.01);g.cancelScheduledValues(t0);sched(t);g.setTargetAtTime(0,Math.max(t,t0),r/11.5);return t+r*.8+.02}}}
+
+/* Loudness correction per GM program (dB), measured so that every program plays a mid-range note at about the same level; [128] is the drum kit */
+const GM_GAIN=[0,0,3.5,0,-0.5,0.5,5,3.5,3.5,3.5,0.5,2,2,4,1.5,7,1.5,-2.5,0,0.5,1.5,2,2,1.5,2.5,5,1.5,-2,2.5,2,0.5,0,-4,-4,-2.5,-5,-1.5,-0.5,-4,-1.5,-0.5,-1,-2,0,1.5,5,1,1,-2,0,1.5,1.5,-1,0,0.5,1.5,-0.5,-6.5,-5.5,0,-4,-0.5,-3,-3,0.5,-2,0,2,-2,2,-3,-0.5,-3,-1,-1.5,-2,-4,-4.5,-6.5,-7,-6,-5.5,0,-4,-8,-6,-8,-8.5,-1.5,0,-6,-1.5,3,0,-2,2,1,-10,1,-3.5,-0.5,3.5,2,-5,0,2,8,1,3,-3,-0.5,-0.5,2,8,-2,6,1,5,-4,3,0.5,2,2,-3,-2.5,4,-2,-5,0];
+const SF_EXCL=new WeakMap();
+
+/* One note. preset = an entry of bank.presets (sfPreset(bank,0,program), or sfPreset(bank,128,0) for the drum kit).
+   p.vol volume; p.tone 0..1 brightness: scales each zone's filter cutoff by 2^(4*(tone-1)), i.e. 1 = as designed in the bank, 0 = four octaves darker;
+   p.a minimum attack in seconds (0 = as designed); p.r release multiplier (1 = as designed); p.vsens velocity sensitivity of loudness (1 = as designed, 0 = none);
+   p.gain extra dB; p.norm===false switches the GM_GAIN loudness table off. */
+function gmVoice(ctx,out,bank,preset,n,vel,t,p){p=p||{};const v=new Voice(ctx,out,t,p,n,vel),drum=preset.bank===128,mv=sfClamp(Math.round(vel*127),1,127);
+ const tsc=2**((sfClamp(p.tone??1,0,1)-1)*4),rmul=p.r??1;let end=0,loops=false;
+ v.amp.gain.value=(p.vol??1)*10**(((p.norm===false?0:GM_GAIN[drum?128:preset.program]||0)+(p.gain||0))/20);
+ for(const z of preset.zones){const s=z.sample;if(n<z.keyLo||n>z.keyHi||mv<z.velLo||mv>z.velHi||!s.buf)continue;
+  const key=z.keynum>=0?z.keynum:n,zv=z.velocity>0?z.velocity/127:vel,d=new Float32Array(60);for(const m of z.mods)d[m[1]]+=m[2]*sfSrc(m[0],zv,key)*sfSrc(m[3],zv,key);
+  const rate=2**(((key-z.root)*z.scale+z.tune+d[52]+100*d[51])/1200),loop=(z.mode&1)&&z.loopEnd>z.loopStart,off=sfClamp(z.startOff+d[0]+32768*d[4],0,s.frames-1);
+  const src=ctx.createBufferSource();src.buffer=s.buf;src.playbackRate.value=rate;if(loop){src.loop=true;src.loopStart=z.loopStart/s.rate;src.loopEnd=z.loopEnd/s.rate}
+  /* attenuation: the generator counts 0.4 dB per 10 cB as in EMU hardware and FluidSynth/MuseScore, modulators count in full */
+  const g=ctx.createGain(),pk=10**(-Math.max(0,.4*z.atten+d[48]*(p.vsens??1))/200),att=Math.max(z.attack*2**(d[34]/1200),p.a||0);
+  const e=sfEnv(g.gain,t,pk,z,key,att,2**(d[36]/1200)),m=z.menv,fc0=sfHz(sfClamp(z.fc+d[8],1500,13500)),fc=Math.max(fc0*tsc,Math.min(fc0,200)),toFc=m.toFc+d[11],toPitch=m.toPitch+d[7];
+  const menv=(prm,depth)=>{const a=t+m.delay+m.attack*2**(d[26]/1200),dc=m.decay*2**(d[28]/1200)*(1-m.sustain);prm.setValueAtTime(0,t+m.delay);prm.linearRampToValueAtTime(depth,a);prm.setValueAtTime(depth,a+m.hold);prm.linearRampToValueAtTime(depth*m.sustain,a+m.hold+dc)};
+  if(fc<Math.min(16000,s.rate*rate*.5)||toFc){/* no filter when it sits above everything the sample contains */
+   const lp=v.filt('lowpass',fc,Math.max(0,z.q+d[9])/10-3,g);if(toFc)menv(lp.detune,toFc);src.connect(lp)}else src.connect(g);
+  if(toPitch)menv(src.detune,toPitch);
+  for(const l of[z.vib,z.lfo])if(l.toPitch){const dg=v.gain(0,src.detune);dg.gain.setValueAtTime(l.toPitch,t+l.delay);v.lfo(l.freq).connect(dg)}
+  if(z.pan){const pn=ctx.createStereoPanner();pn.pan.value=z.pan;g.connect(pn);pn.connect(v.amp)}else g.connect(v.amp);
+  src.start(t,off/s.rate);e.r=z.release*2**(d[38]/1200)*rmul;v.envs.push(e);
+  const zEnd=!loop?t+(s.frames-off)/s.rate/rate:z.sustain>=900?e.tS+.05:Infinity;
+  if(zEnd>end){end=zEnd;v.srcs.unshift(src)}else v.srcs.push(src);/* the source that lasts longest goes first: Voice.cleanup watches srcs[0] */
+  loops=loops||loop;
+  if(z.excl){let x=SF_EXCL.get(out);if(!x)SF_EXCL.set(out,x=new Map());const o=x.get(z.excl);if(o&&o!==v&&o.end>t)o.kill(t);x.set(z.excl,v)}}
+ if(!v.envs.length){v.hard=t;try{v.out.disconnect()}catch(e){}return v}
+ if(end<Infinity)v.natural(end);if(drum&&!loops)v.oneShot=true;/* drums ring out whatever the note length */
+ return v}
+
+/* Bank files packed by pack.js (window.KS_GM_INDEX + window.KS_GM[name] = base64). gmBank starts loading the file that holds GM program `prog`
+   (or the drum kit) and returns its entry {name, bank (null until ready), ready: Promise<entry>, error, preset(prog,kit)}; null for the skipped piano.
+   `load(name)` must return a Promise that resolves once out/gm-<name>.js has run. A failed load stays failed (entry.error) until GM_BANKS[name] is deleted. */
+const GM_BANKS={};
+function gmBank(ctx,prog,kit,load){const ix=window.KS_GM_INDEX,name=ix&&ix.files[kit?ix.drums:ix.programs[prog]];if(!name)return null;let e=GM_BANKS[name];if(e)return e;
+ e=GM_BANKS[name]={name,bank:null,error:null,preset:(prog,kit)=>sfPreset(e.bank,kit?128:0,kit?0:prog)};
+ e.ready=Promise.resolve(window.KS_GM&&window.KS_GM[name]?0:load(name)).then(()=>{const b=atob(window.KS_GM[name]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);delete window.KS_GM[name];return sfLoad(ctx,u.buffer)})
+  .then(b=>{e.bank=b;return e},err=>{e.error=err;throw err});
+ e.ready.catch(()=>{});return e}
+
+let GMIX=null;const gmLoadJS=name=>loadJS('vendor/gm/gm-'+name+'.js');
+function gmIndex(){return GMIX||(GMIX=window.KS_GM_INDEX?Promise.resolve(true):loadJS('vendor/gm/gm-index.js').then(()=>true,e=>{GMIX=null;throw e}))}
+/* the bank behind a patch: starts loading it; resolves when it can play (null for sounds that need none) */
+function gmNeed(p){if(!p||!(p.engine==='gm'||(p.engine==='drums'&&p.real)))return Promise.resolve(null);
+ return gmIndex().then(()=>{const e=gmBank(audio(),p.prog|0,p.engine==='drums',gmLoadJS);return e?e.ready:null}).catch(e=>{console.error(e);if(!gmNeed.warned){gmNeed.warned=1;toast('Some recorded instruments could not be loaded, so synth sounds stand in')}return null})}
+const gmNow=p=>{const ix=window.KS_GM_INDEX;if(!ix){gmNeed(p);return null}const e=gmBank(audio(),p.prog|0,p.engine==='drums',gmLoadJS);return e&&e.bank?e:null};
+/* until a recording has loaded, a synth sound of the same family stands in */
+const GMSUB=pg=>pg<8?'Electric Piano':pg<16?(pg===12||pg===13?'Marimba':'Vibraphone'):pg<24?'Drawbar Organ':pg<32?(pg===24?'Nylon Guitar':'Steel Guitar'):pg<40?'Synth Bass':pg<46?'Cello Section':pg===46?'Harp':pg<52?'Strings':pg<56?'Choir Pad':pg<64?'Brass':pg<88?'Synth Lead':pg<104?'Warm Pad':pg<112?'Steel Guitar':pg<120?'Marimba':'Warm Pad';
+/* two organs in the bank sound below the written note (their lowest drawbars dominate): play them where the note is written */
+const GMTR={16:24,17:12};
+ENG.gm=(ctx,out,n,vel,t,p)=>{const e=gmNow(p);if(e)return gmVoice(ctx,out,e.bank,e.preset(p.prog|0,false),clamp(n+(GMTR[p.prog]||0),0,127),vel,t,p);
+ if(p.prog<2||p.prog===3)return ENG.grand(ctx,out,n,vel,t,p);const f=FACTORY.find(x=>x.name===GMSUB(p.prog))||FACTORY[0];return ENG[f.engine](ctx,out,n,vel,t,{...f,vol:p.vol*.8,pan:p.pan})};
 ENG.epiano=(ctx,out,n,vel,t,p)=>{const v=new Voice(ctx,out,t,p,n,vel),f=mtof(n);
  const trem=v.gain(1-p.trem*.35,v.amp);if(p.trem>0)v.lfo(4.8).connect(v.gain(p.trem*.35,trem.gain));
  const car=v.osc('sine',f,trem),m=v.lfo(f),mg=v.gain(0,car.frequency);m.connect(mg);
@@ -243,7 +377,9 @@ ENG.pluck=(ctx,out,n,vel,t,p)=>{const v=new Voice(ctx,out,t,p,n,vel),b=ksBuf(ctx
 ENG.fm=(ctx,out,n,vel,t,p)=>{const v=new Voice(ctx,out,t,p,n,vel),f=mtof(n),car=v.osc('sine',f,v.amp),m=v.lfo(f*p.ratio),mg=v.gain(0,car.frequency);m.connect(mg);
  const I=f*p.index*(.3+.7*vel);mg.gain.setValueAtTime(I,t);mg.gain.setTargetAtTime(I*(.04+p.tone*.4),t,.04+p.d*.12);
  const pk=.3*(.2+.8*vel)*p.vol;v.env(v.amp.gain,0,pk,p.a,p.d,pk*p.s,p.r);if(p.s<.01)v.natural(t+p.a+p.d*1.7+.05);return v};
-ENG.drums=(ctx,out,n,vel,t,p)=>{const v=new Voice(ctx,out,t,p,n,vel);v.oneShot=true;const k=((n%12)+12)%12,tn=2**(p.tune/12),dm=p.dmul,br=p.tone;
+ENG.drums=(ctx,out,n,vel,t,p)=>{if(p.real){const e=gmNow(p);if(e){const k=((n%12)+12)%12,v=gmVoice(ctx,out,e.bank,e.preset(0,true),SLOT2GM[k],vel,t,{vol:p.vol,pan:p.pan,tone:.4+.6*p.tone,engine:'gm'});
+  if(p.tune)v.srcs.forEach(s=>s.detune&&(s.detune.value+=p.tune*100));return v}}
+ const v=new Voice(ctx,out,t,p,n,vel);v.oneShot=true;const k=((n%12)+12)%12,tn=2**(p.tune/12),dm=p.dmul,br=p.tone;
  v.amp.gain.value=(.2+.8*vel**1.3)*p.vol;
  const eg=(dest,pk,dec,att=.001)=>{const g=v.gain(0,dest);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(pk,t+att);g.gain.setTargetAtTime(0,t+att,dec*dm/5);return g};
  const nz=(type,f,q,pk,dec,att)=>{v.noise(v.filt(type,f,q,eg(v.amp,pk,dec,att)),dec*dm*1.3+.05)};
@@ -623,7 +759,7 @@ function renderRack(){const tr=cur();if(!tr)return;$('#rtitle').textContent=S.ta
  else panel($('#groups'),PERF,S.perf,null,k=>{if(k==='root'||k==='scale')keyLabels(false);renderModes();save()},false);if(S.tab==='play')liveGroups($('#groups'));
  if(S.tab==='sound'){const i=userPresets().findIndex(p=>p.name===lastPreset);$('#upre').value=i>=0?String(i):''}}
 let lastPreset=null;
-function loadPatch(p){if(p.engine==='grand')grandLoad();pushUndo();const tr=cur(),wasDrum=tr.patch.engine==='drums';tr.patch=cleanPatch(structuredClone(p));if(FACTORY.some(f=>f.name===tr.name)||/^Track \d+$/.test(tr.name))tr.name=tr.patch.name;applyBus(tr);renderAll();save();if(wasDrum!==(tr.patch.engine==='drums'))keyLabels()}
+function loadPatch(p){if(p.engine==='grand')grandLoad();gmNeed(p);pushUndo();const tr=cur(),wasDrum=tr.patch.engine==='drums';tr.patch=cleanPatch(structuredClone(p));if(FACTORY.some(f=>f.name===tr.name)||/^Track \d+$/.test(tr.name))tr.name=tr.patch.name;applyBus(tr);renderAll();save();if(wasDrum!==(tr.patch.engine==='drums'))keyLabels()}
 
 /* ---------- keyboard UI ---------- */
 const KEYEL={};
@@ -913,7 +1049,7 @@ const progPatch=(ch,pg)=>{const f=n=>FACTORY.find(p=>p.name===n);if(ch===9)retur
 async function mixLatency(sr,F){if(!(F.crat>1.05)&&F.lim!=='on')return 0;const ctx=new OfflineAudioContext(1,Math.ceil(sr*.06),sr),m=makeMixer(ctx,{...F,rsize:.3},false);
  const tr={id:-1,vol:1,patch:{rev:0,dly:0,cho:0}};m.setBus(tr,true);const b=ctx.createBuffer(1,4,sr);b.getChannelData(0)[0]=.05;const s=ctx.createBufferSource();s.buffer=b;s.connect(m.bus(-1).in);s.start(0);
  const r=(await ctx.startRendering()).getChannelData(0);let k=0,pk=0;for(let i=0;i<r.length;i++){const v=Math.abs(r[i]);if(v>pk){pk=v;k=i}}return k}
-async function render({sr,a,b,tail,only,dry,events,patch,prog,voxOnly}){if(!voxOnly&&(usesGrand()||patch?.engine==='grand'))await grandLoad();const sp=60/S.bpm,F=dry?{...S.fx,rlvl:0,dlvl:0,clvl:0,cthr:0,crat:1,lim:'off',eqlo:0,eqmid:0,eqhi:0,mvol:1}:S.fx,lat=await mixLatency(sr,F);
+async function render({sr,a,b,tail,only,dry,events,patch,prog,voxOnly}){if(!voxOnly&&(usesGrand()||patch?.engine==='grand'))await grandLoad();if(!voxOnly)await Promise.all((patch?[patch]:S.tracks.filter(t=>only?t===only:audible(t)).map(t=>t.patch)).map(gmNeed));const sp=60/S.bpm,F=dry?{...S.fx,rlvl:0,dlvl:0,clvl:0,cthr:0,crat:1,lim:'off',eqlo:0,eqmid:0,eqhi:0,mvol:1}:S.fx,lat=await mixLatency(sr,F);
  const dur=(b-a)*sp+tail,len=Math.max(1,Math.ceil(dur*sr)),ctx=new OfflineAudioContext(2,len+lat,sr),mix=makeMixer(ctx,F,false);
  /* voices are created a little ahead of the render position instead of all at once, so long songs stay light */
  const ev=[];
@@ -1001,7 +1137,7 @@ $('#psv').onclick=()=>saveProject();$('#psva').onclick=()=>saveProject(true);$('
 $('#pop').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)openText({text:await f.text(),name:f.name})};
 $('#mimp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importMidiBytes(new Uint8Array(await f.arrayBuffer()),f.name)};
 $('#pnew').onclick=newProject;
-function afterLoad(){blobGC();if(usesGrand())grandLoad();R.sel.clear();R.vc=null;voxFetch();if(A.mix)A.mix.update(S.fx);applyAll();$('#xname').value=S.name;renderAll();keyLabels();fitRoll();R.x0=0;drawRoll();save()}
+function afterLoad(){blobGC();if(usesGrand())grandLoad();S.tracks.forEach(t=>gmNeed(t.patch));R.sel.clear();R.vc=null;voxFetch();if(A.mix)A.mix.update(S.fx);applyAll();$('#xname').value=S.name;renderAll();keyLabels();fitRoll();R.x0=0;drawRoll();save()}
 $('#xname').addEventListener('input',e=>{S.name=e.target.value.slice(0,80);save()});
 $('#song').onclick=()=>{$('#expb').click();$('#xname').focus();$('#xname').select()};
 $('#xfmt').onchange=()=>{const m=$('#xfmt').value==='mp3';$('#xbits').disabled=m;$('#xkbps').disabled=!m};
