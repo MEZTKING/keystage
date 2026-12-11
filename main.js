@@ -175,7 +175,7 @@ function cleanName(s) {
 }
 
 const isProject = f => /\.(ksproj|json)$/i.test(f);
-const isMidi = f => /\.(mid|midi)$/i.test(f);
+const isMidi = f => /\.(mid|midi|musicxml|mxl)$/i.test(f);
 function fileArg(argv, cwd) {
   for (const a of argv.slice(1)) {
     if (a.startsWith('-') || !(isProject(a) || isMidi(a))) continue;
@@ -232,12 +232,14 @@ function buildMenu() {
       item('Save as…', 'saveas', 'CmdOrCtrl+Shift+S'),
       { type: 'separator' },
       item('Import MIDI file…', 'importmidi', 'CmdOrCtrl+I'),
+      item('Import MusicXML score…', 'importxml'),
       item('Learn a song from audio…', 'learnsong', 'CmdOrCtrl+Shift+O'),
       { type: 'separator' },
       item('Export window…', 'export', 'CmdOrCtrl+E'),
       item('Export mix…', 'exportmix'),
       item('Export stems…', 'exportstems'),
       item('Export MIDI…', 'exportmidi'),
+      item('Export MusicXML score…', 'exportxml'),
       item('Export one-shot sample…', 'exportsample'),
       { type: 'separator' },
       { label: 'Exit', role: 'quit' }
@@ -393,6 +395,7 @@ const FILTERS = {
   wav: [{ name: 'WAV audio', extensions: ['wav'] }],
   mp3: [{ name: 'MP3 audio', extensions: ['mp3'] }],
   mid: [{ name: 'MIDI file', extensions: ['mid'] }],
+  musicxml: [{ name: 'MusicXML score', extensions: ['musicxml'] }],
   zip: [{ name: 'ZIP archive', extensions: ['zip'] }]
 };
 const SONG_FILTER = [{ name: 'Keystage song', extensions: ['ksproj'] }];
@@ -505,8 +508,9 @@ handle('open-audio', async (_e, title) => {
   return { name: path.basename(p), data: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
 });
 
-handle('open-midi', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Import MIDI file', defaultPath: startDir(), filters: [{ name: 'MIDI file', extensions: ['mid', 'midi'] }], properties: ['openFile'] });
+handle('open-midi', async (_e, kind) => {
+  const score = kind === 'score';
+  const r = await dialog.showOpenDialog(win, score ? { title: 'Import MusicXML score', defaultPath: startDir(), filters: [{ name: 'MusicXML score', extensions: ['musicxml', 'mxl', 'xml'] }], properties: ['openFile'] } : { title: 'Import MIDI file', defaultPath: startDir(), filters: [{ name: 'MIDI file', extensions: ['mid', 'midi'] }], properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
   let b;

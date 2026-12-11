@@ -1,7 +1,7 @@
 # Keystage (Windows desktop app)
 
 A music studio you play from your computer keyboard: over 170 sounds, including 128 recorded instruments, multitrack recording,
-piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stems and one-shot samples.
+piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, MusicXML, stems and one-shot samples.
 
 * **Start screen**: on first launch (and from Help → Start screen) one click takes you to playing,
   lessons, learning a song from audio, composing, guitar, ear training or your songs.
@@ -82,6 +82,9 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   (pitch shifted, length kept). Pitch bend and modulation wheels work on a MIDI keyboard, and
   any knob can follow a knob or slider on it: right-click the knob, then move the control.
 * **Chord and scale finder** (Learn, or Help menu): pick any of 26 chord types or 14 scales on any root to see it on the keys, with its note names, how it is built (1 ♭3 5 ♭7…), inversions, and hear it. It stays open while you play.
+* **MusicXML scores**: File → Import MusicXML score opens sheet music from MuseScore, Sibelius, Finale or
+  Dorico (.musicxml or .mxl) as a song, with its parts, chords, lyrics and rehearsal marks. Export MusicXML writes
+  your song as sheet music for those programs, piano parts on two staves and drums on a drum staff.
 * **MIDI output**: any track can play an external synth or drum machine on its own MIDI channel
   (track menu → MIDI output…), live and in the song, and Keystage can send MIDI clock so hardware
   follows its tempo.

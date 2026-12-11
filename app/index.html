@@ -402,7 +402,7 @@ body.stage .kb{flex:1 1 auto}
       <label class="f">MP3 bitrate <select id="xkbps"><option>192</option><option>256</option><option selected>320</option></select></label>
       <label class="f">Tail (s) <input type="number" id="xtail" min="0" max="20" step="0.5" value="2.5"></label>
       <label class="ck"><input type="checkbox" id="xnorm" checked> Normalise to −1 dBFS</label>
-      <div class="row"><button class="tb pri" id="xmix">Export mix</button><button class="tb" id="xstems">Export stems</button><button class="tb" id="xmidi">Export MIDI</button></div>
+      <div class="row"><button class="tb pri" id="xmix">Export mix</button><button class="tb" id="xstems">Export stems</button><button class="tb" id="xmidi">Export MIDI</button><button class="tb" id="xxml" title="Sheet music for MuseScore, Sibelius, Finale or Dorico">Export MusicXML</button></div>
     </fieldset>
     <fieldset><legend>One-shot sample of the current sound</legend>
       <label class="f">Note <select id="snote"></select></label>
@@ -415,7 +415,7 @@ body.stage .kb{flex:1 1 auto}
     <fieldset><legend>Project</legend>
       <div class="row"><button class="tb" id="psv">Save song</button><button class="tb" id="psva">Save as…</button>
       <button class="tb" id="popb">Open song…</button><input type="file" id="pop" accept=".ksproj,.json,application/json" hidden>
-      <button class="tb" id="mimpb">Import MIDI file…</button><input type="file" id="mimp" accept=".mid,.midi,audio/midi" hidden>
+      <button class="tb" id="mimpb">Import MIDI file…</button><input type="file" id="mimp" accept=".mid,.midi,audio/midi" hidden><button class="tb" id="ximpb" title="Open a MusicXML score from MuseScore, Sibelius, Finale or Dorico as a new song">Import MusicXML…</button><input type="file" id="ximp" accept=".musicxml,.mxl,.xml" hidden>
       <button class="tb" id="pnew">New song</button></div>
     </fieldset>
     <p class="note" id="xnote"></p><p class="note" id="ver"></p>

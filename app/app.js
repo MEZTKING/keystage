@@ -1421,10 +1421,27 @@ async function importMidiBytes(u8,fname){try{const m=midiParse(u8);if(!m.tracks.
  if(S.loop.on&&songEnd()>S.loop.b){S.loop.on=false;toast('Loop turned off so the whole song plays')}
  afterLoad();stat('Imported '+Math.min(room,m.tracks.length)+' track'+(m.tracks.length>1?'s':'')+' from '+fname+(m.tracks.length>room?' (the rest did not fit)':''))}catch(err){stat('Could not import: '+errMsg(err))}}
 async function importMidi(){if(KS){let r;try{r=await KS.openMidi()}catch(e){stat(errMsg(e));return}if(r)importMidiBytes(new Uint8Array(r.data),r.name)}else $('#mimp').click()}
+/* MusicXML scores (MuseScore, Sibelius, Finale, Dorico): import opens the score as a new song; export writes every track with notes */
+const MXLX=/\.(musicxml|mxl|xml)$/i;
+async function mxlLoad(){if(!window.ksFromMusicXML)await loadJS('musicxml.js')}
+async function importScore(){if(KS){let r;try{r=await KS.openMidi('score')}catch(e){stat(errMsg(e));return}if(r)importScoreBytes(r.data,r.name)}else $('#ximp').click()}
+async function importScoreBytes(buf,fname){if(SG.busy||LS.on)return;let sg;try{await mxlLoad();sg=ksFromMusicXML(buf,{name:String(baseName(fname||'Score')).replace(MXLX,'')})}catch(e){stat('Could not import the score: '+errMsg(e));return}
+ const pts=(sg.tracks||[]).filter(t=>Array.isArray(t.notes)&&t.notes.length).slice(0,MAXTR);if(!pts.length){stat('That score has no notes to import');return}
+ if(!await confirmDiscard())return;if(T.on)stop();panic();const back=snap();
+ const tracks=pts.map((t,i)=>{const dr=t.patch&&t.patch.engine==='drums',tr=mkTrack(progPatch(dr?9:-1,dr?0:(t.patch&&t.patch.prog)|0),String(t.name||'Part '+(i+1)).slice(0,40));tr.color=COLORS[i%COLORS.length];
+  tr.notes=t.notes.filter(n=>isFinite(n.t)&&isFinite(n.n)&&isFinite(n.d)&&n.d>0).slice(0,MAXN).map(n=>({t:Math.max(0,+n.t),n:clamp(Math.round(n.n),0,127),v:clamp(+n.v||.8,.05,1),d:+n.d}));return tr});
+ const sig=[3,4,5,6,7].includes(sg.sig)?sg.sig:4;
+ Object.assign(S,{tracks,sel:0,vox:[],vsel:-1,chords:cleanMarks(sg.chords),lyr:cleanLyr(sg.lyr),secs:cleanSecs(sg.secs),bpm:clamp(Math.round(+sg.bpm||96),30,300),sig,loop:{on:false,a:0,b:sig*4},head:0,name:String(sg.name||'Score').slice(0,80)});
+ micClose();projPath=null;if(KS){try{await KS.newDoc()}catch{}}afterReplace(back);afterLoad();
+ const w=(sg.warnings||[]).length;stat('Imported '+tracks.length+' part'+(tracks.length>1?'s':'')+' from '+fname+(w?' ('+w+' detail'+(w>1?'s':'')+' could not be kept: '+sg.warnings[0]+')':''))}
+async function exportScore(){const tr=S.tracks.filter(t=>t.notes.length&&!t.pseudo);if(!tr.length)return stat('There are no notes to write out');
+ try{await mxlLoad();const x=ksToMusicXML({name:S.name,bpm:S.bpm,sig:S.sig,tracks:tr,chords:S.chords,lyr:S.lyr,secs:S.secs},{title:S.name});
+  await saveFile(safe(S.name)+'.musicxml',new Blob([x],{type:'application/vnd.recordare.musicxml+xml'}))}catch(e){console.error(e);stat('Could not write the score: '+errMsg(e))}}
+$('#ximp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importScoreBytes(await f.arrayBuffer(),f.name)};
 function afterReplace(back){if(KS)clearUndo();else{UND.push(back);if(UND.length>120)UND.shift();RED.length=0;lastU=0}}
 async function newProject(){if(!await confirmDiscard())return;if(T.on)stop();panic();const back=snap();S.tracks=[mkTrack(fpatch('Concert Grand'),'Piano')];S.sel=0;S.vox=[];S.vsel=-1;S.chords=[];S.lyr=[];S.secs=[];micClose();S.name='Untitled song';S.loop={on:true,a:0,b:16};S.head=0;projPath=null;
  if(KS){try{await KS.newDoc()}catch{}}afterReplace(back);afterLoad();markSaved();stat(KS?'New song started.':'New song started. Undo brings the previous one back.')}
-$('#psv').onclick=()=>saveProject();$('#psva').onclick=()=>saveProject(true);$('#popb').onclick=openProject;$('#mimpb').onclick=importMidi;
+$('#psv').onclick=()=>saveProject();$('#psva').onclick=()=>saveProject(true);$('#popb').onclick=openProject;$('#mimpb').onclick=importMidi;$('#ximpb').onclick=importScore;$('#xxml').onclick=()=>exportScore();
 $('#pop').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)openText({text:await f.text(),name:f.name})};
 $('#mimp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importMidiBytes(new Uint8Array(await f.arrayBuffer()),f.name)};
 $('#pnew').onclick=newProject;
@@ -3096,7 +3113,7 @@ function mixMeter(){const d=$('#dmix');if(!d.open)return;const buf=new Float32Ar
 /* ---------- desktop: menu commands ---------- */
 const typingNow=()=>{const a=document.activeElement;return a&&(a.tagName==='INPUT'&&(a.type==='text'||a.type==='search')||a.classList?.contains('tn'))};
 const openX=()=>{if(!$('#dx').open)$('#expb').click()};
-const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>saveProject(true),importmidi:importMidi,
+const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>saveProject(true),importmidi:importMidi,importxml:importScore,exportxml:exportScore,
  export:openX,exportmix:()=>{openX();$('#xmix').click()},exportstems:()=>{openX();$('#xstems').click()},exportmidi:()=>{openX();$('#xmidi').click()},exportsample:()=>{openX();$('#snote').focus()},
  undo:()=>typingNow()?document.execCommand('undo'):undo(),redo:()=>typingNow()?document.execCommand('redo'):redo(),
  selectall:()=>{R.sel=new Set(cur().notes);drawRoll()},
@@ -3109,7 +3126,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});
- KS.onImportMidi(o=>{if(isObj(o)&&o.data instanceof ArrayBuffer)importMidiBytes(new Uint8Array(o.data),String(o.name||'MIDI file'))});
+ KS.onImportMidi(o=>{if(isObj(o)&&o.data instanceof ArrayBuffer){const n=String(o.name||'MIDI file');if(MXLX.test(n))importScoreBytes(o.data,n);else importMidiBytes(new Uint8Array(o.data),n)}});
  KS.onNotice?.(m=>toast(m.slice(0,200)));
  KS.version().then(v=>{$('#ver').textContent='Keystage '+v+' · Help → Check for updates'}).catch(()=>{})}
 const FIRSTRUN=!localStorage.getItem('keystage-project');

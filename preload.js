@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld('ks', {
   saveFolder: (files, label) => ipcRenderer.invoke('save-folder', files, String(label)),
   saveProject: (json, saveAs, name) => ipcRenderer.invoke('save-project', { json: String(json), saveAs: !!saveAs, name: String(name || '') }),
   openProject: () => ipcRenderer.invoke('open-project'),
-  openMidi: () => ipcRenderer.invoke('open-midi'),
+  openMidi: kind => ipcRenderer.invoke('open-midi', kind === 'score' ? 'score' : 'midi'),
   openAudio: (title) => ipcRenderer.invoke('open-audio', typeof title === 'string' ? title : ''),
   acceptOpen: token => ipcRenderer.invoke('accept-open', String(token)),
   newDoc: () => ipcRenderer.invoke('new-doc'),
