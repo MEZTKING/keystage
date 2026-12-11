@@ -1665,7 +1665,7 @@ const FLATS=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'],QN=
 /* flat spellings for keys that use flats (F, B♭, E♭, A♭, D♭, G♭ major and their relative minors) */
 const flatKey=(r,mode)=>[5,10,3,8,1,6].includes(mode==='min'?(r+3)%12:r);
 function loadJS(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Could not load the note finder ('+src+')'));document.head.appendChild(s)})}
-let BPL=null;
+let BPL=null,INSTL=null;
 async function bpLoad(){if(BPL)return BPL;if(!window.KSBP)await loadJS('vendor/basicpitch.js');if(!window.KSBP_MODEL)await loadJS('vendor/bpmodel.js');
  const L=window.KSBP,M=window.KSBP_MODEL,tf=L.tf;try{await tf.setBackend('webgl');await tf.ready()}catch{}if(tf.getBackend()!=='webgl'){await tf.setBackend('cpu');await tf.ready()}
  const w=unb64(M.weights),model=tf.loadGraphModel(tf.io.fromMemory({modelTopology:M.topology,weightSpecs:M.specs,weightData:w.buffer}));
@@ -1686,6 +1686,10 @@ async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBu
   const an=await analyzeSong(x,(p,t)=>songStep(.05+p*.25,t),()=>SG.cancel);if(!an)throw SGCANCEL;
   songStep(.31,'Loading the note finder');const {L,bp,gpu}=await bpLoad();const fr=[],on=[];
   await bp.evaluateModel(x,(f,o)=>{fr.push(...f);on.push(...o)},p=>{if(SG.cancel)throw SGCANCEL;songStep(.33+p*.62,'Writing down the notes'+(gpu?'':' (this PC has no graphics acceleration here, so it takes longer)'))});
+  if(SG.cancel)throw SGCANCEL;songStep(.93,'Listening for the instruments');await anYield();
+  /* which instruments play: YAMNet hears the sound, a small classifier on top names the instrument families */
+  let inst=null;try{if(!INSTL)INSTL=(async()=>{for(const f of['yamnet_model','yamnet_weights','inst_head','inst'])await loadJS('vendor/inst/'+f+'.js')})().catch(e=>{INSTL=null;throw e});await INSTL;
+   inst=await window.KSInst.detectInstruments(x,AN_SR,{})}catch(e){console.error(e)}
   if(SG.cancel)throw SGCANCEL;songStep(.95,'Listening for drums');await anYield();
   /* the drums: a small trained listener marks kick, snare, hi-hats, cymbals and toms */
   let drums=null;try{if(typeof transcribeDrums!=='function')await loadJS('vendor/drums.js');const bt=an.beats.slice();if(bt[0]===0&&an.ph<0)bt[0]=an.ph;drums=transcribeDrums(x,AN_SR,bt)}catch(e){console.error(e)}
@@ -1695,14 +1699,15 @@ async function learnSong(buf,name){if(SG.busy)return;if(!(buf instanceof ArrayBu
   /* a free tempo: stretch the recording so its beats land on the steady grid the tracks use */
   if(an.tempoSteady===false){songStep(.97,'Lining the recording up with the beat');await anYield();const spb=60/(Math.round(6000/an.P)/100),b0=beatPos(0,an.beats);mono=warpAudio(mono,sr,an.beats,an.beats.map((_,i)=>(i-b0)*spb));await anYield();if(SG.cancel)throw SGCANCEL}
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);addBlob(id,sr,mono);idbPut(id,sr,mono);
-  SG.last={an,raw:notes,drums,id,dur:mono.length/sr,name:$('#sgname').textContent,cut:len<full};songBuild(songArr());songUI('done')}
+  SG.last={an,raw:notes,drums,inst,id,dur:mono.length/sr,name:$('#sgname').textContent,cut:len<full};songBuild(songArr());songUI('done')}
  catch(e){if(e===SGCANCEL||SG.cancel){$('#dsong').close();toast('Stopped')}else{if(!e.user)console.error(e);songUI('error',errMsg(e))}}finally{SG.busy=false}}
 $('#sgcancel').onclick=()=>{SG.cancel=true;$('#sgst').textContent='Stopping…'};
 $('#dsong').addEventListener('cancel',e=>{if(SG.busy){e.preventDefault();SG.cancel=true}});
 $('#dsong').addEventListener('close',()=>{if(SG.busy)SG.cancel=true});
 const ARRK='keystage-arr',ARRS=['song','piano','band'],songArr=()=>{try{const v=localStorage.getItem(ARRK);return ARRS.includes(v)?v:'song'}catch{return'song'}};
 /* band arrangement: the parts go to instruments like the ones heard in the recording */
-const FAMS={'piano':['Concert Grand','Concert Grand'],'electric piano':['Tine Piano','Tine Piano'],'organ':['Tonewheel Organ','Tonewheel Organ'],'acoustic guitar':['Acoustic Guitar','Acoustic Guitar'],
+/* the listener often hears a grand piano as an electric one, so a keyboard lead stays on the grand */
+const FAMS={'piano':['Concert Grand','Concert Grand'],'electric piano':['Concert Grand','Tine Piano'],'organ':['Tonewheel Organ','Tonewheel Organ'],'acoustic guitar':['Acoustic Guitar','Acoustic Guitar'],
  'electric guitar':['Clean Electric Guitar','Clean Electric Guitar'],'distorted guitar':['Overdrive Guitar','Overdrive Guitar'],'strings':['Violin','String Ensemble'],'brass':['Trumpet','Brass Section'],'sax':['Alto Sax','Tenor Sax'],
  'flute/winds':['Flute','Clarinet'],'synth lead':['Saw Lead','Supersaw'],'synth pad':['Polysynth Pad','Polysynth Pad'],'vocals':['Voice Oohs',null],'choir':['Choir Aahs','Choir Aahs']};
 const heardList=L=>{const f=(L?.inst?.overall||[]).filter(x=>x.score>=.25).slice(0,5).map(x=>x.family);if(L?.drums?.present&&!f.includes('drums'))f.push('drums');return f.filter((x,i,a)=>a.indexOf(x)===i).join(', ')};
