@@ -45,6 +45,8 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
   the song plays; the current and next line show above the keyboard, large in Stage view. Lyrics
   are read from and written to MIDI files. View → Song sheet prints the words with the chords
   above each line and a guitar shape for every chord.
+* **Chord pads**: eight big pads with the chords of any major or minor key (with 7ths if you like),
+  voiced smoothly from one to the next. Click and hold to play; they record like keys.
 * **Capture** (Ctrl+Shift+R): forgot to press record? Capture turns what you just played into a new
   track, on the beat if the song was playing.
 * **Arranging**: right-click the ruler above the piano roll (or use the Edit menu) to insert an

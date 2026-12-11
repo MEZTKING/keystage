@@ -658,6 +658,23 @@ function dupBars(){if(T.on)stop();const[a,b]=barRange(),L=b-a,inR=o=>o.t>=a-1e-6
 function delBars(){if(T.on)stop();const[a,b]=barRange(),L=b-a,inR=o=>o.t>=a-1e-6&&o.t<b-1e-6;pushUndo();clipCut(a);clipCut(b);
  S.tracks.forEach(t=>{t.notes=t.notes.filter(n=>!inR(n));t.notes.forEach(n=>{if(n.t<a&&n.t+n.d>a)n.d=Math.max(1/32,a-n.t)})});S.chords=S.chords.filter(c=>!inR(c));S.lyr=S.lyr.filter(l=>l.t==null||!inR(l));S.vox.forEach(v=>{v.clips=v.clips.filter(c=>!inR(c))});
  shiftFrom(b,-L);R.sel.clear();if(S.loop.on){S.loop.on=false}renderAll();drawRoll();save();toast('Deleted '+barsTxt(a,b)+' and closed the gap',true)}
+/* ---------- chord pads: the chords of a key under eight big buttons, voiced smoothly one to the next ---------- */
+const CPK='keystage-cpads',CP={on:false,r:0,m:0,s7:false,prev:null,held:new Map()};try{const v=JSON.parse(localStorage.getItem(CPK)||'{}');if(isObj(v)){CP.on=v.on===true;CP.s7=v.s7===true;if(v.r>=0&&v.r<12)CP.r=v.r|0;CP.m=v.m?1:0}}catch{}
+const CPQ={maj:['',[0,4,7],'maj7',[0,4,7,11]],min:['m',[0,3,7],'m7',[0,3,7,10]],dim:['dim',[0,3,6],'m7♭5',[0,3,6,10]],dom:['',[0,4,7],'7',[0,4,7,10]]};
+const CPS=[[[0,'maj','I'],[2,'min','ii'],[4,'min','iii'],[5,'maj','IV'],[7,'dom','V'],[9,'min','vi'],[11,'dim','vii°'],[10,'maj','♭VII']],
+ [[0,'min','i'],[2,'dim','ii°'],[3,'maj','♭III'],[5,'min','iv'],[7,'min','v'],[7,'dom','V'],[8,'maj','♭VI'],[10,'maj','♭VII']]];
+const cpSave=()=>{try{localStorage.setItem(CPK,JSON.stringify({on:CP.on,r:CP.r,m:CP.m,s7:CP.s7}))}catch{}};
+function cpChord(i){const[d,q,rn]=CPS[CP.m][i],r=(CP.r+d)%12,Q=CPQ[q],nm=(flatKey(CP.r,CP.m?'min':'maj')?FLATS:NAMES)[r]+(CP.s7?Q[2]:Q[0]),iv=CP.s7?Q[3]:Q[1];return{r,nm,iv,rn:q==='dom'&&!CP.s7&&CP.m===0?'V':rn}}
+function cpRender(){$('#cpads').hidden=!CP.on;$('#cpb').classList.toggle('on',CP.on);$('#cpb').setAttribute('aria-pressed',CP.on);if(!CP.on)return;
+ const sel=$('#cpr');if(!sel.options.length)sel.innerHTML=NAMES.map((n,i)=>`<option value="${i}">${n}</option>`).join('');sel.value=CP.r;$('#cpm').value=CP.m;$('#cp7').checked=CP.s7;
+ $('#cpg').innerHTML=CPS[CP.m].map((_,i)=>{const c=cpChord(i);return`<button class="cpad${i===0?' home':''}" data-i="${i}"><b>${esc(c.nm)}</b><small>${esc(c.rn)}</small></button>`}).join('')}
+function cpDown(i,el){if(CP.held.has(i))return;const c=cpChord(i),v=gVoice(c.iv,c.r,CP.prev,60);CP.prev=v;const ns=[...v,(c.r<5?48:36)+c.r],vel=S.vel/127;ns.forEach((n,k)=>press('cp'+i+':'+k,n,vel,true));CP.held.set(i,ns.length);el?.classList.add('on')}
+function cpUp(i){const k=CP.held.get(i);if(k==null)return;CP.held.delete(i);for(let j=0;j<k;j++)release('cp'+i+':'+j);$('#cpg').querySelector(`[data-i="${i}"]`)?.classList.remove('on')}
+$('#cpg').addEventListener('pointerdown',e=>{const b=e.target.closest('.cpad');if(!b||e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);cpDown(+b.dataset.i,b)});
+$('#cpg').addEventListener('pointerup',e=>{const b=e.target.closest('.cpad');if(b)cpUp(+b.dataset.i)});$('#cpg').addEventListener('pointercancel',e=>{const b=e.target.closest('.cpad');if(b)cpUp(+b.dataset.i)});
+$('#cpb').onclick=e=>{e.currentTarget.blur();CP.on=!CP.on;if(CP.on&&!localStorage.getItem(CPK)){const ri=NAMES.indexOf(S.perf.root);if(ri>=0&&S.perf.scale!=='Off'){CP.r=ri;CP.m=/minor|Dorian|Blues/i.test(S.perf.scale)?1:0}}cpSave();cpRender()};
+$('#cpr').onchange=e=>{CP.r=+e.target.value;CP.prev=null;cpSave();cpRender()};$('#cpm').onchange=e=>{CP.m=+e.target.value;CP.prev=null;cpSave();cpRender()};$('#cp7').onchange=e=>{CP.s7=e.target.checked;cpSave();cpRender()};
+setTimeout(cpRender);
 /* ---------- capture: Keystage keeps what you play, so a good idea can become a track after the fact ---------- */
 const CAP={ev:[],open:new Map()};
 function capOn(id,get,vel){if(!A.ctx||(T.on&&T.rec))return;queueMicrotask(()=>{const ns=get();if(!ns.length)return;const now=A.ctx.currentTime,b=T.on?beatAt(now):null,list=ns.map(n=>({n,v:vel,t0:now,t1:null,b0:b,b1:null}));CAP.ev.push(...list);CAP.open.set(id,list);if(CAP.ev.length>6000)CAP.ev.splice(0,CAP.ev.length-5000)})}
