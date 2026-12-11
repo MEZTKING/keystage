@@ -117,13 +117,13 @@ const FXS=[
 const CHORDS={'Off':[0],'Major':[0,4,7],'Minor':[0,3,7],'7th':[0,4,7,10],'Major 7th':[0,4,7,11],'Minor 7th':[0,3,7,10],'Sus2':[0,2,7],'Sus4':[0,5,7],'Add9':[0,4,7,14],'Diminished':[0,3,6],'Power':[0,7,12],'Octave':[0,12]};
 const SCALES={'Off':null,'Major':[0,2,4,5,7,9,11],'Natural minor':[0,2,3,5,7,8,10],'Harmonic minor':[0,2,3,5,7,8,11],'Dorian':[0,2,3,5,7,9,10],'Mixolydian':[0,2,4,5,7,9,10],'Major pentatonic':[0,2,4,7,9],'Minor pentatonic':[0,3,5,7,10],'Blues':[0,3,5,6,7,10]};
 const ARPR={'1/4':1,'1/8':.5,'1/16':.25,'1/32':.125,'1/8 triplet':1/3,'1/16 triplet':1/6};
-const PERFDEF={trans:0,bendr:2,mvel:'position',chord:'Off',arp:'Off',arpR:'1/16',arpO:1,arpG:.6,root:'C',scale:'Off',snap:'off',poly:48,recq:'off',split:'off',sp2n:'Synth Bass',spAt:0,sp2o:0};
+const PERFDEF={trans:0,bendr:2,mvel:'position',chord:'Off',arp:'Off',arpR:'1/16',arpO:1,arpG:.6,root:'C',scale:'Off',snap:'off',poly:48,recq:'off',recm:'add',split:'off',sp2n:'Synth Bass',spAt:0,sp2o:0};
 const PERF=[
  ['Keyboard',[['trans','Transpose',-12,12,0,{u:'st',st:1}],['bendr','Bend range',1,12,2,{u:'st',st:1}],['mvel','Mouse velocity',['position','fixed'],null,'position',{}],['poly','Polyphony',4,96,48,{st:1}]]],
  ['Chords',[['chord','Chord',Object.keys(CHORDS),null,'Off',{}]]],
  ['Arpeggiator',[['arp','Mode',['Off','Up','Down','Up and down','Random','As played'],null,'Off',{}],['arpR','Rate',Object.keys(ARPR),null,'1/16',{}],['arpO','Octaves',1,4,1,{st:1}],['arpG','Gate',.1,1,.6,{u:'%'}]]],
  ['Scale guide',[['root','Root',NAMES,null,'C',{}],['scale','Scale',Object.keys(SCALES),null,'Off',{}],['snap','Snap to scale',['off','on'],null,'off',{}]]],
- ['Recording',[['recq','Quantize on record',['off','1/8','1/16'],null,'off',{}]]]
+ ['Recording',[['recq','Quantize on record',['off','1/8','1/16'],null,'off',{}],['recm','Recording over notes',['add','replace'],null,'add',{}]]]
 ];
 const COLORS=['#ff5a36','#8ab4ff','#f2c14e','#c792ea','#5fd3c6','#ff8fa3','#b5d86a','#f59f5b'];
 
@@ -745,6 +745,8 @@ function schedule(a,b){const s=spb();
  for(let k=Math.ceil(a-1e-9);k<b;k++){if(S.metro||(T.rec&&k<T.recStart)){const bt=((k%S.sig)+S.sig)%S.sig;click(T.time+(k-a)*s,MET.acc&&bt===0?2:1);if(S.metro&&MET.sub>1&&!(T.rec&&k<T.recStart))for(let j=1;j<MET.sub;j++)click(T.time+(k+j/MET.sub-a)*s,0)}}
  if(A.mix.pumps())for(let k=Math.ceil(a-1e-9);k<b;k++)A.mix.duck(T.time+(k-a)*s,s);
  voxSched(a,b,s);
+ /* replace mode: the old notes of the track being recorded go as the playhead passes them */
+ if(T.rec&&!T.vox&&S.perf.recm==='replace'&&T.recNew){const tr=cur(),lo=Math.max(a,T.recStart);if(tr&&!tr.pseudo&&b>lo){const keep=tr.notes.filter(n=>!(n.t>=lo-1e-6&&n.t<b&&!T.recNew.has(n)));if(keep.length!==tr.notes.length){if(!pushed){pushUndo();pushed=true}tr.notes=keep;R.sel.clear();drawRoll()}}}
  S.tracks.forEach(tr=>{if(!audible(tr))return;for(const n of tr.notes)if(n.t>=a&&n.t<b){if(n._skip){delete n._skip;continue}const w=T.time+(n.t-a)*s,v=startVoice(tr,n.n,n.v,w);v.stop(w+n.d*s);T.sched.push(v)}})}
 /* lv: 2 the first beat of a bar, 1 a beat, 0 a subdivision */
 const METK='keystage-metro',MET={snd:'beep',vol:1,acc:true,sub:1};try{const v=JSON.parse(localStorage.getItem(METK)||'{}');if(isObj(v)){if(['beep','wood','tick','cow'].includes(v.snd))MET.snd=v.snd;MET.vol=nf(v.vol,1,0,2);MET.acc=v.acc!==false;if([1,2,3,4].includes(v.sub))MET.sub=v.sub}}catch{}
@@ -765,7 +767,7 @@ let pushed=false;
 function recBegin(tr,n,vel){if(!T.on||!T.rec||T.vox)return null;const rn=recNow();applyWraps(rn);const b=beatAt(rn);if(b<T.recStart-.25)return null;const o={tr,t:Math.max(b,T.recStart),n,v:vel};T.recOpen.add(o);return o}
 function recEnd(o){if(!o||!o.rec)return;if(T.on){const rn=recNow();applyWraps(rn);if(T.recOpen.has(o.rec)){finishRec(o.rec,beatAt(rn));T.recOpen.delete(o.rec)}}o.rec=null}
 function finishRec(r,endB){let d=endB-r.t;if(d<=0)d=(S.loop.on?S.loop.b:r.t+.25)-r.t;addRec(r.tr,{t:r.t,n:r.n,v:r.v,d:Math.max(d,1/16)})}
-function addRec(tr,note){if(!pushed){pushUndo();pushed=true}const q=S.perf.recq==='1/8'?.5:S.perf.recq==='1/16'?.25:0;if(q){note.t=Math.round(note.t/q)*q;note.d=Math.max(q,Math.round(note.d/q)*q)}
+function addRec(tr,note){if(!pushed){pushUndo();pushed=true}T.recNew?.add(note);const q=S.perf.recq==='1/8'?.5:S.perf.recq==='1/16'?.25:0;if(q){note.t=Math.round(note.t/q)*q;note.d=Math.max(q,Math.round(note.d/q)*q)}
  if(S.loop.on&&note.t>=S.loop.b)note.t=S.loop.a;
  /* a note placed ahead of the scheduler (quantized forward) is already sounding live, so the scheduler skips it once */
  if(T.on&&!T.wraps.length&&note.t>=T.pos)Object.defineProperty(note,'_skip',{value:true,writable:true,configurable:true,enumerable:false});
@@ -1087,7 +1089,7 @@ function ui(){mvolUI();[['play',T.on],['rec',T.rec],['metro',S.metro],['cin',S.c
 function toggleRec(){audio();if(T.rec&&T.vox){if(VREC.on)voxFinish();T.rec=T.vox=false;ui();return}
  if(!T.rec&&S.vsel>=0&&S.vox[S.vsel]){voxRecord();return}
  if(T.rec){const rn=recNow();applyWraps(rn);T.rec=false;T.recOpen.forEach(o=>finishRec(o,beatAt(rn)));T.recOpen.clear();ui();return}
- T.rec=true;pushed=false;if(!T.on)play(S.countIn);else{T.recStart=beatAt(recNow())}ui();toast('Recording into '+cur().name)}
+ T.rec=true;pushed=false;T.recNew=new Set();if(!T.on)play(S.countIn);else{T.recStart=beatAt(recNow())}ui();toast('Recording into '+cur().name)}
 $('#play').onclick=()=>T.on?stop():play(false);$('#stop').onclick=()=>stop();$('#rec').onclick=toggleRec;
 $('#home').onclick=()=>{const was=T.on;if(was)stop();S.head=S.loop.on?S.loop.a:0;R.x0=Math.max(0,S.head-1);updPos(S.head);drawRoll()};
 $('#metro').onclick=()=>{S.metro=!S.metro;ui();save()};$('#cin').onclick=()=>{S.countIn=!S.countIn;ui();save()};$('#loop').onclick=()=>{pushUndo();S.loop.on=!S.loop.on;ui();drawRoll();save()};
