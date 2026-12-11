@@ -1440,7 +1440,7 @@ function lessonStart(les,custom){if(T.on)stop();panic();bandHalt();lessonClean()
  keyLabels(false);renderModes();if(S.tab==='play')renderRack();
  if(les.band){LV.band.style=les.band;BAND.prog=les.prog?les.prog.map(([r,q])=>({root:r,q,iv:CQ.find(c=>c[0]===q)[1]})):null;if(les.bpm)setBpm(les.bpm);bandUI();bandToggle(true)}
  $('#coach').hidden=false;$('#lbpm').max=Math.max(160,Math.ceil(LS.bpm));$('#lbpm').value=LS.bpm;coachUI();lessonReset()}
-function lessonClean(){origStop();accStop();LS.ft0=null;LS.timers.forEach(clearTimeout);LS.timers=[];clearInterval(LS.tick);LS.tick=null;LS.run=null;document.querySelectorAll('#keys .go,#keys .nx,#keys .ok,#keys .bad').forEach(e=>e.classList.remove('go','nx','ok','bad'))}
+function lessonClean(){clearTimeout(LS.rampT);origStop();accStop();LS.ft0=null;LS.timers.forEach(clearTimeout);LS.timers=[];clearInterval(LS.tick);LS.tick=null;LS.run=null;document.querySelectorAll('#keys .go,#keys .nx,#keys .ok,#keys .bad').forEach(e=>e.classList.remove('go','nx','ok','bad'))}
 function lessonExit(){if(!LS.on)return;lessonClean();origFree();if(LS.les.band){bandHalt();BAND.prog=LS.saved.band}
  Object.assign(S.perf,LS.saved.perf);S.oct=LS.saved.oct;LS.on=false;LS.les=null;$('#coach').hidden=true;keyLabels(false);renderModes();liveUI();if(S.tab==='play')renderRack();save()}
 function lessonReset(){lessonClean();LS.i=0;LS.miss=0;LS.fin=false;$('#lres').hidden=true;$('#lgo').hidden=LS.mode!=='time';$('#lgo').textContent='Start';
@@ -1448,7 +1448,9 @@ function lessonReset(){lessonClean();LS.i=0;LS.miss=0;LS.fin=false;$('#lres').hi
 function coachUI(){const les=LS.les;$('#lt').textContent=les.t;$('#ltxt').textContent=les.x||'';
  const seg=$('#lmode');seg.hidden=les.kind==='free'||!!les.m;seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===LS.mode));
  $('#ltempo').hidden=les.kind==='free'||!!les.band;$('#llisten').hidden=les.kind==='free';$('#lbpmv').textContent=LS.bpm;
- $('#lorig').hidden=!LS.orig;$('#lorig').classList.toggle('on',LS.orig&&LS.withOrig!==false);$('#lorig').setAttribute('aria-pressed',LS.withOrig!==false);const ha=!!LS.les?.acc?.length;$('#lacc').hidden=!ha;$('#lacc').classList.toggle('on',ha&&LS.withAcc!==false);$('#lacc').setAttribute('aria-pressed',LS.withAcc!==false)}
+ {const rb=$('#lramp'),show=LS.mode==='time'&&!!LS.les&&LS.les.kind!=='free'&&!LS.les.band;rb.hidden=!show;rb.classList.toggle('on',!!LS.ramp);rb.setAttribute('aria-pressed',!!LS.ramp)}$('#lorig').hidden=!LS.orig;$('#lorig').classList.toggle('on',LS.orig&&LS.withOrig!==false);$('#lorig').setAttribute('aria-pressed',LS.withOrig!==false);const ha=!!LS.les?.acc?.length;$('#lacc').hidden=!ha;$('#lacc').classList.toggle('on',ha&&LS.withAcc!==false);$('#lacc').setAttribute('aria-pressed',LS.withAcc!==false)}
+const RAMPK='keystage-ramp';LS.ramp=(()=>{try{return localStorage.getItem(RAMPK)==='1'}catch{return false}})();
+$('#lramp').onclick=e=>{e.currentTarget.blur();LS.ramp=!LS.ramp;try{localStorage.setItem(RAMPK,LS.ramp?'1':'0')}catch{}coachUI();toast(LS.ramp?'Speed trainer on: each good run in time goes a little faster':'Speed trainer off')};
 $('#lacc').onclick=e=>{e.currentTarget.blur();LS.withAcc=LS.withAcc===false;if(!LS.withAcc)accStop();coachUI()};
 $('#lorig').onclick=e=>{e.currentTarget.blur();LS.withOrig=LS.withOrig===false;if(!LS.withOrig)origStop();coachUI()};
 function lessonNotes(){const el=$('#lnotes');if(LS.mode==='free'){el.innerHTML='';return}
@@ -1490,6 +1492,9 @@ function lessonDone(score){LS.fin=true;clearInterval(LS.tick);LS.tick=null;lesso
  r.innerHTML=`<b class="stars">${stars(st)}</b> <span></span> `+(mode==='wait'&&!les.m?'<button class="sb acc" data-a="time">Now play it in time</button> ':'')+'<button class="sb" data-a="again">Try again</button> '+(next?'<button class="sb acc" data-a="next">Next lesson</button> ':'')+'<button class="sb" data-a="path">All lessons</button>';
  r.querySelector('span').textContent=msg+(next?' Next: '+next.t+'.':'');
  r.onclick=e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;e.target.blur();if(a==='again')lessonReset();else if(a==='time'){LS.mode='time';coachUI();lessonReset()}else if(a==='next')lessonStart(next);else if(a==='path')openLearn()};
+ if(mode==='time'&&LS.ramp&&!les.band){const nat=les.bpm||LS.bpm;if(st>=2&&LS.bpm<nat-.01){const nb=Math.min(nat,Math.round(LS.bpm*1.05));LS.bpm=nb;$('#lbpm').value=nb;$('#lbpmv').textContent=nb;
+   r.querySelector('span').textContent=msg+' Speeding up to '+nb+' BPM…';clearTimeout(LS.rampT);LS.rampT=setTimeout(()=>{if(LS.on&&LS.fin){lessonReset();timeStart()}},2200);return}
+  if(st>=2&&LS.bpm>=nat-.01)r.querySelector('span').textContent=msg+' Full speed!'}
  if(st===3)toast('Three stars!')}
 function lessonListen(){const ctx=audio(),tr=cur(),spb=60/LS.bpm;lessonClean();const t0=ctx.currentTime+.15;if(LS.orig&&LS.withOrig!==false)origPlay(LS.les.src.a,LS.les.src.b+1,t0);accStart(t0);LS.ft0=t0;
  LS.steps.forEach((s,j)=>{const t=t0+s.t*spb;s.n.forEach(n=>{startVoice(tr,n,.75,t).stop(t+s.d*spb*.92)});
