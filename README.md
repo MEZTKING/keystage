@@ -49,6 +49,7 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
 * **Chord pads**: eight big pads with the chords of any major or minor key (with 7ths if you like),
   voiced smoothly from one to the next. Click and hold to play; they record like keys.
 * **Capture** (Ctrl+Shift+R): forgot to press record? Capture turns what you just played into a new
+  track, on the beat if the song was playing.
 * **Split a recording into parts**: the Original track of a learned song (or any audio track: right-click it)
   can be separated into Vocals, Drums, Bass and Other instruments, using Deezer's Spleeter model on
   your PC. Mute the vocals to sing yourself, or the bass or drums to play that part over the band.
@@ -56,9 +57,10 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
 * **Sing along** (Ctrl+Shift+V): sing while the song plays and your pitch is drawn over the tune, green when
   in tune and orange when off, with a score at the end (an octave up or down counts). Uses the microphone.
 * **Beat maker** (Ctrl+Shift+B): a drum step grid with twelve grooves to start from (rock, funk, hip hop, bossa nova and more), swing, accents, automatic fills every 4 or 8 bars and a crash at each new section. It writes the beat into your drum track for the bars you choose.
-  track, on the beat if the song was playing.
 * **Arranging**: right-click the ruler above the piano roll (or use the Edit menu) to insert an
   empty bar, repeat the looped bars or delete them, in every track, chord, lyric and recording at once.
+* **Volume line**: click Volume line under the piano roll to draw fades and swells for a track. Click to
+  add a point, drag to move it, right-click to remove it. They play back, export and follow bar edits.
 * **Sections**: right-click the ruler to mark Intro, Verse, Chorus and so on. Click a section to
   jump there, Shift-click to loop it, double-click to rename it. Practice offers each section, and the
   song sheet shows them above the lyrics.
