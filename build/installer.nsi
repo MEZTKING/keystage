@@ -9,7 +9,7 @@ SetCompressor /SOLID lzma
 
 !define APP "Keystage"
 !ifndef VERSION
-  !define VERSION "1.7.0"
+  !define VERSION "1.8.0"
 !endif
 !define EXE "Keystage.exe"
 !define UNEXE "Uninstall Keystage.exe"
