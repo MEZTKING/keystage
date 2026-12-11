@@ -527,6 +527,16 @@ function voxFinish(){VREC.on=false;const tr=S.vox.find(v=>v.id===VREC.tr),ch=VRE
  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);addBlob(id,sr,d);idbPut(id,sr,d).then(ok=>{if(!ok)toast('Save the song to keep this take: this browser cannot store it on its own')});
  pushUndo();voxPlace(tr,{t,b:id,o:0,l:d.length/sr});renderTracks();drawRoll();save();
  toast(pk<.003?'The take is silent. Check the microphone input in the vocal panel.':`Take saved on ${tr.name}. Drag it to move, drag its edges to trim, right-click to delete.`,true)}
+/* import an audio file (a backing track, loop or sample) onto the selected vocal/audio track at the playhead, or onto a new one */
+async function importAudioOpen(){if(SG.busy)return;if(KS){let r;try{r=await KS.openAudio('Import audio onto a track')}catch(e){toast(errMsg(e));return}if(r)importAudio(r.data,r.name)}else $('#aifile').click()}
+$('#aifile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importAudio(await f.arrayBuffer(),f.name)};
+async function importAudio(buf,name){const ctx=audio();if(buf.byteLength>300*1048576)return toast('That file is too large to import');let ab;
+ try{ab=await ctx.decodeAudioData(buf)}catch{return toast('That file could not be read as audio. Try an MP3, M4A, WAV, FLAC or OGG file.')}
+ const sr=ab.sampleRate,len=Math.min(ab.length,sr*15*60),d=new Float32Array(len);for(let c=0;c<ab.numberOfChannels;c++){const x=ab.getChannelData(c);for(let i=0;i<len;i++)d[i]+=x[i]/ab.numberOfChannels}
+ if(len<sr*.05)return toast('That file is too short');const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);addBlob(id,sr,d);idbPut(id,sr,d);
+ pushUndo();let tr=S.vox[S.vsel];if(!tr){if(S.vox.length>=MAXV)return toast('A song can have up to '+MAXV+' vocal and audio tracks');tr=mkVox(String(baseName(name||'Audio')).replace(SONGX,'').slice(0,40)||'Audio');tr.color=COLORS[(S.vox.length+5)%COLORS.length];Object.assign(tr.patch,{gain:0,lowcut:20,air:0,comp:0,rev:0,dly:0,pump:0});S.vox.push(tr);S.vsel=S.vox.length-1}
+ const t=Math.max(0,Math.round((S.head||0)*4)/4);voxPlace(tr,{t,b:id,o:0,l:len/sr});renderAll();drawRoll();save();
+ toast('Imported '+(name||'the audio')+' onto '+tr.name+(len<ab.length?' (the first 15 minutes)':'')+'. Drag it to move it, drag its edges to trim.',true)}
 /* a new take replaces what it covers on its track: older takes are trimmed or split around it */
 function voxPlace(tr,n){const s=spb(),n0=n.t,n1=n.t+n.l/s,out=[];
  for(const c of tr.clips){const c0=c.t,c1=c.t+c.l/s;if(c1<=n0+1e-6||c0>=n1-1e-6){out.push(c);continue}
@@ -554,7 +564,7 @@ function voxPre(v){return Object.keys(VOXP).find(k=>Object.entries(VOXP[k]).ever
 function voxPatch(v){if(A.mix){applyBus(v);voxIn(A.mix,v)}document.querySelectorAll('#chips .vp').forEach(c=>c.classList.toggle('on',c.dataset.vp===voxPre(v)));save()}
 function voxPreset(k){const v=S.vox[S.vsel];if(!v||!VOXP[k])return;pushUndo();Object.assign(v.patch,VOXP[k]);voxPatch(v);renderRack()}
 function voxRack(){const v=S.vox[S.vsel];$('#rtitle').textContent=v.name;$('#rsub').textContent='vocal track, recorded from your microphone';$('#prs').hidden=true;$('#chips').hidden=false;
- const on=voxPre(v);$('#chips').innerHTML=Object.keys(VOXP).map(k=>`<button class="chip vp${k===on?' on':''}" data-vp="${k}">${k} vocal</button>`).join('');
+ const on=voxPre(v);$('#chips').innerHTML=Object.keys(VOXP).map(k=>`<button class="chip vp${k===on?' on':''}" data-vp="${k}">${k} vocal</button>`).join('')+'<button class="chip" data-imp="1" title="Put an audio file on this track at the playhead">Import audio…</button>';
  panel($('#groups'),VOXS,v.patch,null,()=>voxPatch(v));
  const g=document.createElement('div');g.className='grp vmic';
  g.innerHTML=`<h3>Microphone</h3><div class="vmr"><label class="fs vdev"><span>Input</span><select id="vdev" aria-label="Microphone"><option value="">Default microphone</option></select></label><button class="sb wide" id="vmic"></button><button class="sb wide" id="vmon" title="Hear your voice through the vocal chain while you sing. Use headphones, or it will feed back."></button><canvas id="vmeter" width="150" height="12" aria-label="Input level"></canvas><label class="fs"><span>Timing fix</span><select id="voff" title="If takes land late or early on your PC, shift new takes by this much"></select></label></div><p class="vhint">Press <kbd>Shift+Enter</kbd> or Record and sing. Takes land on the selected vocal track. Drag a take to move it, drag its ends to trim, right-click to delete.</p>`;
@@ -991,7 +1001,7 @@ $('#psearch').onkeydown=e=>{if(e.key==='Escape'){e.target.value='';psq='';render
 $('#mvol').addEventListener('input',e=>{undoSoon('mvol');S.fx.mvol=+e.target.value;A.mix&&A.mix.update(S.fx);mvolUI();if(S.tab==='fx')renderRack();save()});
 $('#mvol').addEventListener('change',e=>e.target.blur());
 $('#mvol').addEventListener('dblclick',()=>{pushUndo();S.fx.mvol=FXDEF.mvol;A.mix&&A.mix.update(S.fx);mvolUI();if(S.tab==='fx')renderRack();save()});
-$('#chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c&&c.dataset.vp)return voxPreset(c.dataset.vp);if(c){loadPatch(FACTORY[+c.dataset.i]);prevN(cur().patch.engine==='drums'?36:60,.8)}});
+$('#chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c&&c.dataset.imp)return importAudioOpen();if(c&&c.dataset.vp)return voxPreset(c.dataset.vp);if(c){loadPatch(FACTORY[+c.dataset.i]);prevN(cur().patch.engine==='drums'?36:60,.8)}});
 $('#upre').onchange=e=>{const p=userPresets()[+e.target.value];e.target.blur();if(p){lastPreset=p.name;loadPatch(p);toast('Loaded '+p.name)}};
 $('#psave').onclick=()=>{const d=$('#dp');$('#pname').value=cur().patch.name+(FACTORY.some(f=>f.name===cur().patch.name)?' (mine)':'');d.showModal();$('#pname').select()};
 $('#pdel').onclick=()=>{const i=$('#upre').value;if(i===''){toast('Pick one of your presets first');return}const a=userPresets(),[p]=a.splice(+i,1);if(!p)return;pushUndo();setUserPresets(a);lastPreset=null;renderRack();toast('Deleted preset '+p.name)};
@@ -2384,7 +2394,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
  play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),loop:()=>$('#loop').click(),panic,
- audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
+ audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});

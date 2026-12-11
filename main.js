@@ -264,6 +264,8 @@ function buildMenu() {
       item('Add vocal track', 'addvocal'),
       item('Duplicate track', 'duptrack'),
       { type: 'separator' },
+      item('Import audio onto a track…', 'importaudio'),
+      { type: 'separator' },
       item('Move song up a semitone', 'keyup'),
       item('Move song down a semitone', 'keydown'),
       { type: 'separator' },
@@ -464,8 +466,8 @@ handle('open-project', async () => {
   return { token: issueToken(p), name: path.basename(p), text: b.toString('utf8') };
 });
 
-handle('open-audio', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Learn a song from audio', defaultPath: startDir(), filters: [{ name: 'Audio', extensions: ['mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus', 'webm', 'aif', 'aiff'] }, { name: 'All files', extensions: ['*'] }], properties: ['openFile'] });
+handle('open-audio', async (_e, title) => {
+  const r = await dialog.showOpenDialog(win, { title: typeof title === 'string' && title ? title.slice(0, 80) : 'Learn a song from audio', defaultPath: startDir(), filters: [{ name: 'Audio', extensions: ['mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus', 'webm', 'aif', 'aiff'] }, { name: 'All files', extensions: ['*'] }], properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
   let b;
