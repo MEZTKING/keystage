@@ -517,6 +517,11 @@ body.stage .kb{flex:1 1 auto}
     <p class="note">The keys light up on the keyboard below. Play along while this stays open.</p>
   </div>
 </dialog>
+<dialog id="dstem" class="eard" aria-labelledby="sth">
+  <div class="dh"><h2 id="sth">Splitting <span id="stname"></span></h2><button class="sb" id="stcancel">Cancel</button></div>
+  <div class="db"><p id="stst" class="note">Loading</p><div class="lprog"><span class="bar"><i id="stbar"></i></span></div>
+    <p class="note">Keystage is separating the vocals, drums, bass and other instruments on this PC; nothing is uploaded. It takes a few minutes for a whole song, less with a graphics card. You can keep playing meanwhile.</p></div>
+</dialog>
 <dialog id="dsec" aria-labelledby="sech">
   <div class="dh"><h2 id="sech">New section</h2><button class="sb" data-close>Cancel</button></div>
   <form class="db" id="secf"><div class="secq" id="secq"><button type="button" class="sb" data-sn="Intro">Intro</button><button type="button" class="sb" data-sn="Verse">Verse</button><button type="button" class="sb" data-sn="Pre-chorus">Pre-chorus</button><button type="button" class="sb" data-sn="Chorus">Chorus</button><button type="button" class="sb" data-sn="Bridge">Bridge</button><button type="button" class="sb" data-sn="Solo">Solo</button><button type="button" class="sb" data-sn="Outro">Outro</button></div>
@@ -583,7 +588,7 @@ body.stage .kb{flex:1 1 auto}
     <div id="sgres" hidden>
       <p class="sgsum" id="sgsum"></p>
       <div class="sgsheet" id="sgsheet" aria-label="Chord sheet: click a bar to play from there"></div>
-      <fieldset><legend>Arrange and practise</legend><label class="f">Write it out as <select id="sgarr"><option value="song">A song: tune, chords and bass notes</option><option value="piano">A piano piece: both hands, every note</option><option value="band">A band: the instruments heard, bass and drums</option></select></label><span class="f">Key <button class="tb" id="sgkd" title="Move the whole song down a semitone, the recording too">−1</button><button class="tb" id="sgku" title="Move the whole song up a semitone, the recording too">+1</button></span><label class="f">Part <select id="sgsec"></select></label><span id="sgpr"></span><button class="tb" id="sgplay">Play the song</button><button class="tb" id="sgsheet2">Sheet music</button><button class="tb" id="sggt" title="Guitar tab and the shape of every chord">Guitar</button></fieldset>
+      <fieldset><legend>Arrange and practise</legend><label class="f">Write it out as <select id="sgarr"><option value="song">A song: tune, chords and bass notes</option><option value="piano">A piano piece: both hands, every note</option><option value="band">A band: the instruments heard, bass and drums</option></select></label><span class="f">Key <button class="tb" id="sgkd" title="Move the whole song down a semitone, the recording too">−1</button><button class="tb" id="sgku" title="Move the whole song up a semitone, the recording too">+1</button></span><label class="f">Part <select id="sgsec"></select></label><span id="sgpr"></span><button class="tb" id="sgplay">Play the song</button><button class="tb" id="sgsheet2">Sheet music</button><button class="tb" id="sggt" title="Guitar tab and the shape of every chord">Guitar</button><button class="tb" id="sgstem" title="Separate the recording into vocals, drums, bass and other instruments, so you can mute any of them and play that part yourself">Split the recording</button></fieldset>
       <p class="note">The tracks are Melody, Chords, Left hand, All notes (muted) and Original, the recording itself. Transcription by ear is a starting point: it is most accurate on clear recordings and solo piano or guitar, and less so on busy mixes. Fix any wrong notes in the piano roll, and compare with the Original track. In lessons, the Original button plays the recording along with you at your lesson tempo.</p>
     </div>
   </div>

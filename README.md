@@ -49,6 +49,10 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, stem
 * **Chord pads**: eight big pads with the chords of any major or minor key (with 7ths if you like),
   voiced smoothly from one to the next. Click and hold to play; they record like keys.
 * **Capture** (Ctrl+Shift+R): forgot to press record? Capture turns what you just played into a new
+* **Split a recording into parts**: the Original track of a learned song (or any audio track: right-click it)
+  can be separated into Vocals, Drums, Bass and Other instruments, using Deezer's Spleeter model on
+  your PC. Mute the vocals to sing yourself, or the bass or drums to play that part over the band.
+  A whole song takes a few minutes, less with a graphics card.
 * **Beat maker** (Ctrl+Shift+B): a drum step grid with twelve grooves to start from (rock, funk, hip hop, bossa nova and more), swing, accents, automatic fills every 4 or 8 bars and a crash at each new section. It writes the beat into your drum track for the bars you choose.
   track, on the beat if the song was playing.
 * **Arranging**: right-click the ruler above the piano roll (or use the Edit menu) to insert an
@@ -113,7 +117,7 @@ Linux (`cd build && makensis -DVERSION=1.7.0 installer.nsi`) after
 * `app/vendor/`: the note finder used by Learn a song: Spotify's Basic Pitch model running on
   TensorFlow.js (both Apache-2.0), the Concert Grand recordings (Salamander Grand Piano, CC BY 3.0) and
   abcjs for sheet music (MIT), and the recorded instruments in `app/vendor/gm/` (MuseScore General,
-  MIT); see `app/vendor/LICENSES.txt`. Each loads only when it is first needed
+  MIT), and the stem separator in `app/vendor/stems/` (Deezer Spleeter, MIT); see `app/vendor/LICENSES.txt`. Each loads only when it is first needed
 * `phone/`: the local server and the page a phone opens to play along (runs only while sharing;
   every address carries a secret that changes each time). `qrcode.js` is Kazuhiko Arase's QR code
   generator (MIT licence).

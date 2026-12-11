@@ -569,11 +569,39 @@ function voxRowClick(e,row){const j=+row.dataset.v,t=S.vox[j];if(!t)return;
  if(j!==S.vsel)voxSelect(j)}
 function voxRowInput(e,row){const t=S.vox[+row.dataset.v];if(!t)return;if(e.target.matches('.tv')){undoSoon('vv'+t.id);t.vol=+e.target.value;applyBus(t)}else if(e.target.matches('.tn')){undoSoon('vn'+t.id);t.name=e.target.value.slice(0,40);if(S.vox[S.vsel]===t)$('#rtitle').textContent=t.name}save()}
 function openVMenu(j,x,y){tmenu.dataset.v=j;delete tmenu.dataset.i;delete tmenu.dataset.r;const t=S.vox[j];
- tmenu.innerHTML=`<div class="sw" aria-label="Colour">${COLORS.map(c=>`<button role="menuitem" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"${c===t.color?' class="on"':''}></button>`).join('')}</div><button role="menuitem" data-a="vnotes"${t.clips.length?'':' disabled'}>Turn into notes</button><button role="menuitem" data-a="vclr"${t.clips.length?'':' disabled'}>Delete all takes</button><button role="menuitem" data-a="vdel">Delete vocal track</button>`;
+ tmenu.innerHTML=`<div class="sw" aria-label="Colour">${COLORS.map(c=>`<button role="menuitem" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"${c===t.color?' class="on"':''}></button>`).join('')}</div><button role="menuitem" data-a="vnotes"${t.clips.length?'':' disabled'}>Turn into notes</button><button role="menuitem" data-a="vstem"${t.clips.length?'':' disabled'}>Split into vocals, drums, bass and other…</button><button role="menuitem" data-a="vclr"${t.clips.length?'':' disabled'}>Delete all takes</button><button role="menuitem" data-a="vdel">Delete vocal track</button>`;
  tmenu.hidden=false;const r=tmenu.getBoundingClientRect();tmenu.style.left=Math.max(4,Math.min(x,innerWidth-r.width-8))+'px';tmenu.style.top=Math.max(4,Math.min(y,innerHeight-r.height-8))+'px';tmenu.querySelector('button:not([disabled])').focus()}
+/* ---------- split a recording into vocals, drums, bass and other (Spleeter, on this PC) ---------- */
+const STM={cancel:false,busy:false},STN={vocals:'Vocals',drums:'Drums',bass:'Bass',other:'Other instruments'},STC={vocals:'#ff8fa3',drums:'#f59f5b',bass:'#5fd3c6',other:'#8ab4ff'};
+async function stemLoad(){if(!window.KSBP)await loadJS('vendor/basicpitch.js');if(!STM.ready)for(const f of ['stems','stems_4stems_meta','stems_4stems_vocals','stems_4stems_drums','stems_4stems_bass','stems_4stems_other'])
+  if(f==='stems'?!window.KSStems:!(window.KS_STEMS&&window.KS_STEMS['4stems']&&(f==='stems_4stems_meta'?window.KS_STEMS['4stems'].meta:window.KS_STEMS['4stems'].w[f.slice(13)])))await loadJS('vendor/stems/'+f+'.js');
+ const tf=KSBP.tf;if(!BPNOGL&&tf.getBackend()!=='webgl')try{await tf.setBackend('webgl');await tf.ready()}catch{}if(BPNOGL||tf.getBackend()!=='webgl'){await tf.setBackend('cpu');await tf.ready()}STM.ready=true;return tf}
+function stemStep(p,t){$('#stbar').style.width=Math.round(clamp(p,0,1)*100)+'%';if(t)$('#stst').textContent=t}
+async function voxStems(v){if(SG.busy||STM.busy||!v||!v.clips.length)return;if(S.vox.length+4>MAXV)return toast('Splitting adds 4 audio tracks, and a song can have up to '+MAXV+'. Delete a vocal or audio track first.');
+ if(T.on)stop();const src=[...new Set(v.clips.map(c=>c.b0||c.b))];if(src.some(id=>!BLOBS.has(id)))return toast('The recording of this track is not loaded yet. Try again in a moment.');
+ const tot=src.reduce((s,id)=>s+BLOBS.get(id).d.length/BLOBS.get(id).sr,0);if(tot>15*60)return toast('That recording is too long to split (more than 15 minutes)');
+ STM.busy=true;STM.cancel=false;const d=$('#dstem');$('#stname').textContent=v.name;stemStep(0,'Loading the separator');d.show();const t0=performance.now();let done=0;
+ const go=async()=>{const map=new Map();for(const id of src){const bl=BLOBS.get(id),len=bl.d.length/bl.sr;
+   const r=await KSStems.separate(bl.d,null,bl.sr,{onProgress:p=>{const f=(done+p*len)/tot,el=(performance.now()-t0)/1000;stemStep(f,'Separating the instruments'+(f>.04?' · about '+fmtLeft(el/f-el)+' left':''))},cancel:()=>STM.cancel});
+   const out={};for(const k of Object.keys(STN)){const[L,R]=r.stems[k],m=new Float32Array(L.length);for(let i=0;i<L.length;i++)m[i]=(L[i]+R[i])*.5;r.stems[k]=null;
+    const nid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);addBlob(nid,r.sr,m);idbPut(nid,r.sr,m);out[k]=nid}
+   map.set(id,out);done+=len;await anYield()}return map};
+ try{await stemLoad();let map;try{map=await go()}catch(e){if(e&&e.name==='AbortError')throw e;if(BPNOGL)throw e;console.warn('WebGL failed, using the processor',e);BPNOGL=true;KSStems.dispose();
+   window.KS_STEMS=null;STM.ready=false;await stemLoad();done=0;stemStep(0,'Starting again on the processor (slower)');map=await go()}
+  pushUndo();let at=S.vox.indexOf(v);if(at<0)at=S.vox.length-1;const made=[];
+  for(const k of Object.keys(STN)){const t=mkVox((STN[k]+' ('+v.name+')').slice(0,40));t.color=STC[k];t.vol=v.vol;t.patch=structuredClone(v.patch);
+   t.clips=v.clips.map(c=>{const o={...c},s=map.get(c.b0||c.b)[k];o.b=s;if(c.b0)o.b0=s;return o});made.push(t)}
+  S.vox.splice(at+1,0,...made);v.mute=true;S.vsel=-1;applyAll();renderAll();drawRoll();save();if(made.some(t=>t.clips.some(c=>c.b0&&c.ps)))keyAudio();
+  d.close();toast(`Split ${v.name} into vocals, drums, bass and other. The original is muted: mute any part to play it yourself.`,true)}
+ catch(e){d.close();if(e&&e.name==='AbortError')toast('Splitting stopped');else{console.error(e);toast('Could not split the recording: '+errMsg(e))}}
+ finally{STM.busy=false}}
+function stemsCmd(){const v=S.vox[S.vsel]&&S.vox[S.vsel].clips.length?S.vox[S.vsel]:S.vox.find(x=>x.name==='Original'&&x.clips.length)||S.vox.find(x=>x.clips.length);if(!v)return toast('Import a song or record audio first: there is no recording to split');voxStems(v)}
+const fmtLeft=s=>s<90?Math.max(5,Math.round(s/5)*5)+' s':Math.round(s/60)+' min';
+$('#stcancel').onclick=()=>{STM.cancel=true;stemStep(1,'Stopping…')};
 function voxMenu(b){const j=+tmenu.dataset.v,t=S.vox[j];tmenu.hidden=true;if(!t)return;
  if(b.dataset.c){pushUndo();t.color=b.dataset.c;renderTracks();drawRoll();save();return}
  if(b.dataset.a==='vnotes'){tmenu.hidden=true;voxToNotes(t);return}
+ if(b.dataset.a==='vstem'){voxStems(t);return}
  if(b.dataset.a==='vclr'){pushUndo();t.clips=[];R.vc=null;renderTracks();drawRoll();save();toast('Takes deleted',true);return}
  if(b.dataset.a==='vdel'){if(VREC.on&&VREC.tr===t.id)stop();pushUndo();S.vox.splice(j,1);if(S.vsel===j){S.vsel=-1;R.vc=null;if(!VREC.on)micClose()}else if(S.vsel>j)S.vsel--;renderAll();save();toast('Vocal track deleted',true)}}
 function addVox(){if(S.vox.length>=MAXV)return toast('A song can have up to '+MAXV+' vocal tracks');pushUndo();const v=mkVox('Vocal'+(S.vox.length?' '+(S.vox.length+1):''));v.color=S.vox.length?COLORS[(S.vox.length+5)%COLORS.length]:VCOL;S.vox.push(v);applyBus(v);voxSelect(S.vox.length-1);save();
@@ -901,7 +929,7 @@ window.addEventListener('keydown',e=>{const t=e.target,mod=e.ctrlKey||e.metaKey;
  if(e.key==='Escape'&&$('#dfind').open&&!document.querySelector('dialog[open]:not(#dear):not(#dfind)')){$('#dfind').close();fdLight(false);return}if(e.key==='Escape'&&$('#dear').open&&!document.querySelector('dialog[open]:not(#dear)')){$('#dear').close();return}
  if(e.key==='Escape'){if(t&&(t.id==='bpm'||t.classList?.contains('tn'))){t.blur();return}panic();return}
  if(e.key==='Enter'&&t&&(t.id==='bpm'||t.classList?.contains('tn'))){t.blur();return}
- if(typing(e)||document.querySelector('dialog[open]:not(#dear):not(#dfind)'))return;const c=e.code;
+ if(typing(e)||document.querySelector('dialog[open]:not(#dear):not(#dfind):not(#dstem)'))return;const c=e.code;
  if(t&&t.type==='range'&&/^(Arrow|Home|End|Page)/.test(e.key))return;
  if(mod&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();if(R.sel.size)tsel((e.key==='ArrowUp'?1:-1)*(e.shiftKey?12:1));return}
  if(mod){const k=/^[a-z,]$/i.test(e.key)?e.key.toLowerCase():(GLOBAL[e.code]||({KeyZ:'z',KeyY:'y',KeyA:'a',KeyD:'d',KeyC:'c',KeyX:'x',KeyV:'v',KeyG:'g',KeyL:'l'})[e.code]||'');
@@ -2335,7 +2363,7 @@ function songResults(){const r=SG.res;if(!r)return;const m=Math.floor(r.dur/60),
   const names=here.length?here.map(c=>c.n):last?['%']:['–'];const sc=S.secs.find(x=>Math.abs(x.t-a)<1e-6);rows.push(`<button class="cs${sc?' csh':''}" data-b="${a}" title="Bar ${b+1}${sc?' · '+esc(sc.n):''}"><small>${b+1}${sc?' · <b>'+esc(sc.n)+'</b>':''}</small>${names.map(esc).join(' ')}</button>`)}
  $('#sgsheet').innerHTML=rows.join('');sectionOpts($('#sgsec'),S.tracks[0])}
 $('#sgsheet').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;$('#dsong').close();seek(+b.dataset.b);R.x0=Math.max(0,+b.dataset.b-1);drawRoll();if(!T.on)play(false)};
-$('#sgsheet2').onclick=()=>openSheet();$('#sggt').onclick=()=>openGuitar('chords');$('#lpsheet').onclick=()=>openSheet();$('#sgplay').onclick=()=>{$('#dsong').close();seek(0);R.x0=0;play(false)};
+$('#sgsheet2').onclick=()=>openSheet();$('#sgstem').onclick=()=>{$('#dsong').close();stemsCmd()};$('#sggt').onclick=()=>openGuitar('chords');$('#lpsheet').onclick=()=>openSheet();$('#sgplay').onclick=()=>{$('#dsong').close();seek(0);R.x0=0;play(false)};
 $('#sgpr').onclick=e=>{const b=e.target.closest('[data-pr]');if(!b)return;const k=b.dataset.pr,f=n=>S.tracks.find(t=>t.name===n),trs=k==='both'?[f('Right hand'),f('Left hand')].filter(Boolean):[f(k)].filter(Boolean);
  if(!trs.some(t=>t.notes.length))return toast('That part has no notes');const[a,z]=$('#sgsec').value.split(':').map(Number);practise(trs,a,z)};
 $('#sgarr').onchange=e=>{const v=ARRS.includes(e.target.value)?e.target.value:'song';try{localStorage.setItem(ARRK,v)}catch{}if(SG.last){const sec=$('#sgsec').value;songBuild(v);$('#sgsec').value=sec;if($('#sgsec').selectedIndex<0)$('#sgsec').selectedIndex=0}};
@@ -2913,7 +2941,7 @@ const CMD={new:newProject,open:openProject,save:()=>saveProject(),saveas:()=>sav
  transup:()=>tsel(1),transdown:()=>tsel(-1),duplicate:dupSel,delete:delSel,quantize:()=>$('#qz').click(),addtrack:()=>$('#addt').click(),
  'tab-sound':()=>{S.tab='sound';renderRack()},'tab-fx':()=>{S.tab='fx';renderRack()},'tab-play':()=>{S.tab='play';renderRack()},
  play:()=>T.on?stop():play(false),record:toggleRec,home:()=>$('#home').click(),metro:()=>$('#metro').click(),countin:()=>$('#cin').click(),loop:()=>$('#loop').click(),panic,
- audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),insertbar:insertBar,dupbars:dupBars,delbars:delBars,capture:()=>capture(),beat:()=>openBeat(),midiout:()=>openMO(S.sel),finder:()=>openFind(),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
+ audio:openAudio,learn:openLearn,learnsong:()=>learnSongOpen(),insertbar:insertBar,dupbars:dupBars,delbars:delBars,capture:()=>capture(),beat:()=>openBeat(),midiout:()=>openMO(S.sel),finder:()=>openFind(),stems:()=>stemsCmd(),songsheet:()=>openLead(),start:openStart,metrosettings:openMetro,guitar:()=>openGuitar('tab'),tuner:()=>openGuitar('tuner'),lyrics:openLyrics,ear:openEar,sheet:()=>openSheet(),mixer:()=>openMixer(),fall:()=>fallToggle(),addvocal:addVox,importaudio:()=>importAudioOpen(),keyup:()=>transposeSong(1),keydown:()=>transposeSong(-1),band:()=>bandToggle(),fill:bandFill,stage:toggleStage,phone:()=>openPhone(),help:()=>{if(!$('#dh').open)$('#dh').showModal()},
  'save-close':async()=>{if(await saveProject())KS.closeNow()}};
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason);toast('Something went wrong: '+errMsg(e.reason))});
 if(KS){KS.onMenu(c=>{if(SG.busy&&c!=='save-close'&&c!=='help')return;if(Object.hasOwn(CMD,c))CMD[c]()});KS.onOpenFile(async o=>{if(SG.busy)return toast('Wait until the song has been learned, or press Stop');if(isObj(o)&&typeof o.text==='string'&&await confirmDiscard())openText(o)});
