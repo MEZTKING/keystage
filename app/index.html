@@ -155,7 +155,7 @@ html,body{height:100%}
 body{display:flex;flex-direction:column;overflow-y:auto}
 .top,.rack,.kb{flex:none}
 .rack{max-height:38vh;overflow-y:auto}
-@media(max-width:1420px){.brand{display:none}.top{gap:6px}.tb{height:40px;min-width:40px;padding:0 8px}.num{height:40px}.lcd{min-width:104px}.lcd b{font-size:19px}#meter{display:none}.song{max-width:120px}}
+@media(max-width:1500px){.brand{display:none}.top{gap:6px}.tb{height:40px;min-width:40px;padding:0 8px}.num{height:40px}.lcd{min-width:104px}.lcd b{font-size:19px}#meter{display:none}.song{max-width:120px}}
 body.rackc .rack .chips,body.rackc .rack .groups{display:none}
 body.rackc .rack .rh{margin-bottom:0}
 .keys{height:clamp(100px,16vh,190px)}
@@ -245,7 +245,7 @@ dialog.eard{width:560px;max-width:calc(100vw - 40px);position:fixed;inset:120px 
 .knob.ml .kl::after{content:" \2022";color:var(--ice)}.knob.mlw{outline:2px dashed var(--ice);outline-offset:2px;border-radius:10px}
 dialog#dmet{width:420px}.metg{display:flex;flex-direction:column;gap:12px}.metg .chk{display:flex;gap:8px;align-items:center}.metg input[type=range]{width:100%;accent-color:var(--acc)}
 .stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.stc{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--pn2);border:1px solid var(--ln);border-radius:14px;padding:14px;color:var(--ink);cursor:pointer;min-height:120px}.stc:hover,.stc:focus-visible{border-color:var(--acc)}.stc b{font-size:17px}.stc small{font-size:13px;opacity:.7;line-height:1.4}.stshow{display:flex;gap:8px;align-items:center;margin-top:12px;opacity:.85}
-dialog#dhm{width:540px}dialog#dspt{width:460px}.hmf{display:flex;flex-direction:column;gap:10px}.hmf .exi{margin:0}.hmparts{display:flex;gap:16px}.exi{margin:0 0 12px;opacity:.8;line-height:1.45}.exc{min-height:170px}.exk{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--acc)}.exm{margin-top:auto;font-size:12px;opacity:.6}.exown{margin-top:16px;padding:12px 14px;border:1px dashed var(--ln);border-radius:12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.exown span{opacity:.75;line-height:1.4}.exob{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+dialog#dhm{width:540px}dialog#dvid{width:760px}.vidrow{display:flex;gap:16px;flex-wrap:wrap}.vidcv{width:100%;max-height:52vh;object-fit:contain;background:#000;border-radius:10px}dialog#dchd{width:560px}.chdrow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.chdrow span{font-size:12px;opacity:.6;margin-right:6px}.chdrow .sb{min-width:38px;padding:4px 8px}#chdc{width:100%;box-sizing:border-box;font:15px/1.5 ui-monospace,Consolas,monospace}.note.bad{color:#ff8a7a}dialog#dspt{width:460px}.hmf{display:flex;flex-direction:column;gap:10px}.hmf .exi{margin:0}.hmparts{display:flex;gap:16px}.exi{margin:0 0 12px;opacity:.8;line-height:1.45}.exc{min-height:170px}.tpc{min-height:140px}.exh3{margin:20px 0 4px;font-size:16px}.exk{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--acc)}.exm{margin-top:auto;font-size:12px;opacity:.6}.exown{margin-top:16px;padding:12px 14px;border:1px dashed var(--ln);border-radius:12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.exown span{opacity:.75;line-height:1.4}.exob{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .lead{color:#1b1b1b;font:16px/1.35 Archivo,sans-serif;padding:8px 6px}.lead h1{font-size:26px;margin:4px 0 2px}.lead .meta{opacity:.65;margin-bottom:12px}.lead .dg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}.lead .dg svg{width:84px;height:auto}.lead .lsl{margin:0 0 12px;break-inside:avoid}.lead .lsc{font-weight:700;color:#c2410c;white-space:pre;font-size:15px;min-height:1.2em}.lead .lst{white-space:pre-wrap}.lead .bars{display:grid;grid-template-columns:repeat(4,1fr);border-left:1px solid #999}.lead .bars div{border-right:1px solid #999;padding:6px 8px;font-weight:700;color:#c2410c;min-height:1.6em}
 .cpads{display:flex;gap:12px;align-items:stretch;padding:6px 0 10px;flex-wrap:wrap}.cpk{display:flex;flex-direction:column;gap:6px;justify-content:center}.cpg{display:grid;grid-template-columns:repeat(8,minmax(78px,1fr));gap:8px;flex:1 1 640px}.cpad{background:var(--pn2);border:1px solid var(--ln);border-radius:12px;color:var(--ink);padding:10px 6px;cursor:pointer;touch-action:none;user-select:none;display:flex;flex-direction:column;align-items:center;gap:2px}.cpad b{font-size:18px}.cpad small{opacity:.6;font-size:12px}.cpad.on{background:var(--acc);border-color:var(--acc);color:#fff}.cpad.home{border-color:#6f7b93}
 dialog#dbeat{width:min(900px,calc(100vw - 40px))}.bmbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:6px 0}#dbeat .bmbar input[type=number]{width:64px}#dbeat #bmsw{width:110px}.bmgrid{display:grid;gap:3px;margin:10px 0;background:#1b1d23;padding:8px;border-radius:10px}.bmrow{background:none;border:0;color:var(--mu);text-align:right;padding:0 8px 0 0;font:12px Archivo,sans-serif;cursor:pointer;white-space:nowrap}.bmrow:hover{color:var(--ink)}.bmc{height:22px;border:1px solid var(--ln);border-radius:4px;background:var(--pn2);cursor:pointer;padding:0}.bmc.bt{background:#2a2e38}.bmc.br{margin-left:4px}.bmc.on{background:var(--acc);border-color:var(--acc);opacity:.8}.bmc.ac{background:var(--acc);border-color:#fff}.bmc.so{background:var(--acc);border-color:var(--acc);opacity:.4}.bmc.now{box-shadow:inset 0 0 0 2px var(--ice)}
@@ -408,7 +408,7 @@ body.stage .kb{flex:1 1 auto}
       <label class="f">MP3 bitrate <select id="xkbps"><option>192</option><option>256</option><option selected>320</option></select></label>
       <label class="f">Tail (s) <input type="number" id="xtail" min="0" max="20" step="0.5" value="2.5"></label>
       <label class="ck"><input type="checkbox" id="xnorm" checked> Normalise to −1 dBFS</label>
-      <div class="row"><button class="tb pri" id="xmix">Export mix</button><button class="tb" id="xstems">Export stems</button><button class="tb" id="xmidi">Export MIDI</button><button class="tb" id="xxml" title="Sheet music for MuseScore, Sibelius, Finale or Dorico">Export MusicXML</button></div>
+      <div class="row"><button class="tb pri" id="xmix">Export mix</button><button class="tb" id="xstems">Export stems</button><button class="tb" id="xmidi">Export MIDI</button><button class="tb" id="xvid" title="A video of the falling notes with the sound">Export video…</button><button class="tb" id="xxml" title="Sheet music for MuseScore, Sibelius, Finale or Dorico">Export MusicXML</button></div>
     </fieldset>
     <fieldset><legend>One-shot sample of the current sound</legend>
       <label class="f">Note <select id="snote"></select></label>
@@ -483,9 +483,9 @@ body.stage .kb{flex:1 1 auto}
   <form class="db hmf" id="hmform">
     <p class="exi">Keystage finds the key of your tune, chooses chords that fit its notes, and writes chords, bass and drums under it in the style you pick.</p>
     <label class="f">Tune <select id="hmtr"></select></label>
-    <label class="f">Key <select id="hmkey"></select></label>
+    <label class="f" id="hmkeyl">Key <select id="hmkey"></select></label>
     <label class="f">Style <select id="hmsty"></select></label>
-    <label class="f">Chords <select id="hmper"><option value="1">One a bar</option><option value="2">Up to two a bar</option></select></label>
+    <label class="f" id="hmperl">Chords <select id="hmper"><option value="1">One a bar</option><option value="2">Up to two a bar</option></select></label>
     <div class="hmparts" role="group" aria-label="Parts"><label class="chk"><input type="checkbox" id="hm-chords" checked> Chords</label><label class="chk"><input type="checkbox" id="hm-bass" checked> Bass</label><label class="chk"><input type="checkbox" id="hm-drums" checked> Drums</label></div>
     <label class="chk"><input type="checkbox" id="hmplay" checked> Play it when it is ready</label>
     <p class="note">The new tracks are called Band chords, Band bass and Band drums; doing this again replaces them. Your tune is not changed.</p>
@@ -502,6 +502,34 @@ body.stage .kb{flex:1 1 auto}
     <p class="note" id="sptsum"></p>
     <div class="lyrrow"><span class="sp"></span><button class="tb pri" type="submit">Start</button></div>
   </form>
+</dialog>
+<dialog id="dchd" aria-labelledby="chdh">
+  <div class="dh"><h2 id="chdh">Chord</h2><button class="sb" data-close>Cancel</button></div>
+  <form class="db hmf" id="chdf">
+    <div class="seg" role="group" aria-label="What to type"><button type="button" class="sb" data-cm="one">One chord</button><button type="button" class="sb" data-cm="chart">A chord chart</button></div>
+    <div id="chdone" class="hmf">
+      <label class="f">Chord <input id="chdn" autocomplete="off" spellcheck="false" placeholder="Am7, G/B, F♯m, B♭maj7…"></label>
+      <p class="note" id="chdi" aria-live="polite"></p>
+      <div class="chdrow" id="chdkey"></div>
+      <div class="chdrow" id="chdroots" aria-label="Root"></div>
+      <div class="chdrow" id="chdq" aria-label="Kind of chord"></div>
+    </div>
+    <div id="chdchart" class="hmf" hidden>
+      <label class="f">Chords, bar by bar (Ctrl+Enter to put them in) <textarea id="chdc" rows="4" spellcheck="false" placeholder="C | G | Am | F&#10;F | G | C | C"></textarea></label>
+      <p class="note" id="chdci" aria-live="polite"></p>
+    </div>
+    <div class="lyrrow"><button type="button" class="tb" id="chddel" hidden>Remove chord</button><button type="button" class="tb" id="chdplay">Hear it</button><span class="sp"></span><button class="tb pri" type="submit">OK</button></div>
+  </form>
+</dialog>
+<dialog id="dvid" class="wide" aria-labelledby="vidh">
+  <div class="dh"><h2 id="vidh">Falling-notes video</h2><button class="sb" data-close>Close</button></div>
+  <div class="db hmf">
+    <div class="vidrow"><label class="f">Size <select id="vidsz"><option value="720">1280 × 720 (HD)</option><option value="1080">1920 × 1080 (Full HD)</option><option value="phone">1080 × 1920 (phone, upright)</option></select></label>
+      <label class="f">What <select id="vidrng"><option value="song">The whole song</option><option value="loop">The loop</option></select></label></div>
+    <canvas id="vidcv" class="vidcv" aria-label="Preview"></canvas>
+    <p class="note" id="vidinfo"></p>
+    <div class="lyrrow"><span id="vidst" class="note" role="status"></span><span class="sp"></span><button class="tb pri" id="vidgo">Record video</button></div>
+  </div>
 </dialog>
 <dialog id="dstart" class="wide" aria-labelledby="sth">
   <div class="dh"><h2 id="sth">What would you like to do?</h2><button class="sb" data-close>Just play</button></div>
@@ -521,10 +549,13 @@ body.stage .kb{flex:1 1 auto}
   </div>
 </dialog>
 <dialog id="dex" class="wide" aria-labelledby="exh">
-  <div class="dh"><h2 id="exh">Example songs</h2><button class="sb" data-close>Close</button></div>
+  <div class="dh"><h2 id="exh">Example songs and templates</h2><button class="sb" data-close>Close</button></div>
   <div class="db">
     <p class="exi">Original songs written for Keystage. Each has a band arranged in its style, the chords, the words and the sections, so you can play along, mute the tune and sing it, or change anything.</p>
     <div class="stgrid" id="exgrid"></div>
+    <h3 class="exh3">Or start your own from a template</h3>
+    <p class="exi">The form, the chords and a band to play along with, and an empty track for your tune.</p>
+    <div class="stgrid" id="tpgrid"></div>
     <label class="chk stshow"><input type="checkbox" id="explay" checked> Start playing when it opens</label>
     <div class="exown"><b>Want to play a song by an artist you like?</b><span>Keystage can't include other people's songs, but it can write out one you have: open your own audio copy, or import sheet music or a MIDI file you bought.</span>
       <div class="exob"><button class="tb" data-exo="song">Learn a song from audio…</button><button class="tb" data-exo="score">Import MusicXML…</button><button class="tb" data-exo="midi">Import MIDI…</button></div></div>

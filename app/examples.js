@@ -116,3 +116,24 @@ window.KS_EXAMPLES = [
   ]
 }
 ];
+/* Templates: a song's form, chords and groove to write your own tune over. Each form entry: [section, chord chart].
+ * Charts use the same format as Track > Type a chord chart: bars separated by "|", two chords in a bar separated by a space. */
+window.KS_TEMPLATES = [
+{ title: 'Pop song', style: 'Pop', bpm: 100, root: 'C', scale: 'Major', blurb: 'Verse, chorus and bridge with the chords everyone knows. Write a tune over it.',
+  form: [['Intro', 'C | G | Am | F'], ['Verse 1', 'Am | F | C | G | Am | F | C | G'], ['Chorus', 'F | G | C | Am | F | G | C | C'], ['Verse 2', 'Am | F | C | G | Am | F | C | G'],
+         ['Chorus', 'F | G | C | Am | F | G | C | C'], ['Bridge', 'Dm | G | Em | Am | Dm | G | Esus4 | E'], ['Chorus', 'F | G | C | Am | F | G | C | C'], ['Outro', 'F | G | C | C']] },
+{ title: '12-bar blues', style: 'Shuffle', bpm: 96, root: 'A', scale: 'Blues', blurb: 'Three times round the blues in A with a shuffle groove. Solo with the A blues scale.',
+  form: [['Chorus 1', 'A7 | D7 | A7 | A7 | D7 | D7 | A7 | A7 | E7 | D7 | A7 | E7'], ['Chorus 2', 'A7 | D7 | A7 | A7 | D7 | D7 | A7 | A7 | E7 | D7 | A7 | E7'], ['Chorus 3', 'A7 | D7 | A7 | A7 | D7 | D7 | A7 | A7 | E7 | D7 | A7 | A7']] },
+{ title: 'Piano ballad', style: 'Ballad', bpm: 72, root: 'G', scale: 'Major', blurb: 'A slow song in G with a walking-down bass line. Room for a big chorus.',
+  form: [['Intro', 'G | D/F# | Em | C'], ['Verse 1', 'G | D/F# | Em | C | G | D | C | D'], ['Chorus', 'C | D | Em | G/B | C | D | G | G'], ['Verse 2', 'G | D/F# | Em | C | G | D | C | D'],
+         ['Chorus', 'C | D | Em | G/B | C | D | G | G'], ['Outro', 'C | D | G | G']] },
+{ title: 'Rock song', style: 'Rock', bpm: 128, root: 'E', scale: 'Major', blurb: 'Driving eighth notes in E, a chorus that lifts, and eight bars for a solo.',
+  form: [['Intro', 'E | E | A | B'], ['Verse 1', 'E | B | C#m | A | E | B | C#m | A'], ['Chorus', 'A | B | E | C#m | A | B | E | E'], ['Verse 2', 'E | B | C#m | A | E | B | C#m | A'],
+         ['Chorus', 'A | B | E | C#m | A | B | E | E'], ['Solo', 'C#m | A | E | B | C#m | A | B | B'], ['Chorus', 'A | B | E | C#m | A | B | E | E'], ['Outro', 'A | B | E | E']] },
+{ title: 'Lo-fi loop', style: 'Lo-fi', bpm: 78, root: 'D', scale: 'Dorian', blurb: 'Jazzy seventh chords over a lazy beat. Loop it and play along.',
+  form: [['Loop A', 'Dm7 | G7 | Cmaj7 | Am7 | Dm7 | G7 | Cmaj7 | Cmaj7'], ['Loop B', 'Gm7 | C7 | Fmaj7 | Bbmaj7 | Em7b5 | A7 | Dm7 | Dm7'], ['Loop A', 'Dm7 | G7 | Cmaj7 | Am7 | Dm7 | G7 | Cmaj7 | Cmaj7']] },
+{ title: 'House track', style: 'House', bpm: 124, root: 'A', scale: 'Natural minor', blurb: 'Four on the floor in A minor with a build and a drop.',
+  form: [['Intro', 'Am | Am | F | G'], ['Build', 'Am | F | C | G | Am | F | C | G'], ['Drop', 'Am | F | C | G | Am | F | C | G'], ['Break', 'F | G | Em | Am'], ['Drop', 'Am | F | C | G | Am | F | C | G'], ['Outro', 'Am | Am | Am | Am']] },
+{ title: 'Funk jam', style: 'Funk', bpm: 104, root: 'E', scale: 'Dorian', blurb: 'A two-chord groove with a turnaround. Lock in with the bass and drums.',
+  form: [['Groove', 'Em7 | A7 | Em7 | A7 | Em7 | A7 | Em7 | A7'], ['Turnaround', 'Cmaj7 | B7 | Em7 | A7'], ['Groove', 'Em7 | A7 | Em7 | A7 | Em7 | A7 | Em7 | Em7']] }
+];

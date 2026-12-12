@@ -43,6 +43,18 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, Musi
 * **Speed trainer**: Transport → Practice speed → Speed trainer. The loop starts slow (say 70%) and gets
   a little faster every time or every few times round, right at the loop point, until you reach the
   real tempo. Recordings keep their pitch.
+* **Chords on the ruler**: double-click the ruler (or right-click it, or Track → Set the chord at the
+  playhead) to set or change the chord at a bar: type it (Am7, G/B, F#m7b5, Bbmaj9) or pick the root
+  and type with buttons, and hear it before you keep it. Track → Type a chord chart takes a whole
+  progression at once, such as `C | G/B | Am | F G | %`, one bar between each bar line.
+* **Band from the chords**: Track → Make a band from the chords writes drums, bass and chords that
+  follow the chords on the ruler in any backing-band style, with slash chords on the bass.
+* **Song templates**: File → New song from a template starts a song with its sections, chords and a
+  band already in place: pop song, 12-bar blues, piano ballad, rock, lo-fi loop, house and funk. Your
+  own track is empty and ready to record.
+* **Falling-notes video**: File → Export a falling-notes video (or Export video in the export window)
+  records the song or the loop as a WebM video with its sound: notes falling onto a keyboard in each
+  track's colour, the chord, the words and a title card. HD, Full HD or upright for phones.
 * **Example songs**: File → Example songs, or the start screen. Four original songs written for
   Keystage, each with a full band arranged in its style, chords, words and sections: Paper Lanterns
   (piano ballad), Satellite Summer (upbeat pop), Harbor Road (acoustic folk-pop) and Glass City (dark
@@ -122,10 +134,10 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, Musi
 
 ## Install
 
-* **Keystage-Setup-1.9.0.exe**: installs for your user only (no admin rights needed), adds
+* **Keystage-Setup-1.10.0.exe**: installs for your user only (no admin rights needed), adds
   Start-menu and desktop shortcuts, and makes `.ksproj` songs open in Keystage when double-clicked.
   Uninstall from *Settings → Apps*. Your songs and settings are kept.
-* **Keystage-1.9.0-portable.exe**: runs without installing. Handy on a USB stick.
+* **Keystage-1.10.0-portable.exe**: runs without installing. Handy on a USB stick.
 
 The app isn't code-signed, so Windows SmartScreen may say "Windows protected your PC".
 Click **More info → Run anyway**. This happens once.
@@ -145,11 +157,11 @@ Needs Node.js 20 or newer.
 ```
 npm install
 npm start          # run from source
-npm run dist       # builds dist\Keystage-Setup-1.9.0.exe and the portable exe
+npm run dist       # builds dist\Keystage-Setup-1.10.0.exe and the portable exe
 ```
 
 The `build/installer.nsi` script is an alternative installer that `makensis` can compile on
-Linux (`cd build && makensis -DVERSION=1.9.0 installer.nsi`) after
+Linux (`cd build && makensis -DVERSION=1.10.0 installer.nsi`) after
 `npx electron-builder --win portable` has produced `dist/win-unpacked`.
 
 ## Project layout

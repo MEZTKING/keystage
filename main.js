@@ -226,6 +226,7 @@ function buildMenu() {
     { label: '&File', submenu: [
       item('New song', 'new', 'CmdOrCtrl+N'),
       item('Example songs…', 'examples'),
+      item('New song from a template…', 'templates'),
       item('Open…', 'open', 'CmdOrCtrl+O'),
       { label: 'Open recent', submenu: recent },
       { type: 'separator' },
@@ -242,6 +243,7 @@ function buildMenu() {
       item('Export MIDI…', 'exportmidi'),
       item('Export MusicXML score…', 'exportxml'),
       item('Export one-shot sample…', 'exportsample'),
+      item('Export a falling-notes video…', 'video'),
       { type: 'separator' },
       { label: 'Exit', role: 'quit' }
     ] },
@@ -275,6 +277,7 @@ function buildMenu() {
     { label: '&Track', submenu: [
       item('Compose…', 'compose', 'CmdOrCtrl+G'),
       item('Add chords and a band to my tune…', 'harmonize', 'CmdOrCtrl+Shift+H'),
+      item('Make a band from the chords…', 'bandchords'),
       item('Add track', 'addtrack'),
       item('Add vocal track', 'addvocal'),
       item('Duplicate track', 'duptrack'),
@@ -282,6 +285,8 @@ function buildMenu() {
       { type: 'separator' },
       item('Import audio onto a track…', 'importaudio'),
       item('Lyrics…', 'lyrics'),
+      item('Set the chord at the playhead…', 'chordset'),
+      item('Type a chord chart…', 'chordchart'),
       item('Name the chords from the notes', 'namechords'),
       item('Split the recording into vocals, drums, bass and other…', 'stems'),
       item('Beat maker…', 'beat', 'CmdOrCtrl+Shift+B'),
@@ -409,7 +414,8 @@ const FILTERS = {
   mp3: [{ name: 'MP3 audio', extensions: ['mp3'] }],
   mid: [{ name: 'MIDI file', extensions: ['mid'] }],
   musicxml: [{ name: 'MusicXML score', extensions: ['musicxml'] }],
-  zip: [{ name: 'ZIP archive', extensions: ['zip'] }]
+  zip: [{ name: 'ZIP archive', extensions: ['zip'] }],
+  webm: [{ name: 'WebM video', extensions: ['webm'] }]
 };
 const SONG_FILTER = [{ name: 'Keystage song', extensions: ['ksproj'] }];
 
