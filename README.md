@@ -164,6 +164,13 @@ The `build/installer.nsi` script is an alternative installer that `makensis` can
 Linux (`cd build && makensis -DVERSION=1.10.0 installer.nsi`) after
 `npx electron-builder --win portable` has produced `dist/win-unpacked`.
 
+## Releasing
+
+Raise `version` in `package.json` (and in `build/installer.nsi`), push to `main`, then on GitHub open
+Actions → Build and release → Run workflow, choose `main` and keep "Publish a release" ticked. The
+workflow tags that exact commit as `v<version>`, builds and tests the installer and the portable exe,
+and publishes the release with `SHA256SUMS.txt`. It refuses a version that has already been released.
+
 ## Project layout
 
 * `main.js`: window, menus, file dialogs, close-without-saving prompt, file associations
