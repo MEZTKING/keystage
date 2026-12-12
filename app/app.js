@@ -2483,7 +2483,8 @@ async function analyzeSong(x,prog=()=>{},cancel=()=>false,opt){const sr=AN_SR,du
  {let m=0,v=0;for(const z of on){m+=z}m/=F1;for(const z of on)v+=(z-m)**2;const sd=Math.sqrt(v/F1)||1;for(let f=0;f<F1;f++)on[f]/=sd}
  const ac=l=>{let s=0;for(let f=l;f<F1;f++)s+=on[f]*on[f-l];return s/(F1-l)};
  let bestL=0,bestS=-1e9;const lMin=Math.floor(fr*60/200),lMax=Math.ceil(fr*60/55),acv=new Float64Array(lMax*2+2);for(let l=lMin;l<=Math.min(lMax*2+1,F1-1);l++)acv[l]=ac(l);
- for(let l=lMin;l<=lMax;l++){const bpm=60*fr/l,pr=Math.exp(-.5*(Math.log2(bpm/110)/.8)**2),sc=(acv[l]+.5*(acv[2*l]||0))*pr;if(sc>bestS){bestS=sc;bestL=l}}
+ const scv=new Float64Array(lMax+2).fill(-1e9);
+ for(let l=lMin;l<=lMax;l++){const bpm=60*fr/l,pr=Math.exp(-.5*(Math.log2(bpm/110)/.8)**2),sc=(acv[l]+.5*(acv[2*l]||0))*pr;scv[l]=sc;if(sc>bestS){bestS=sc;bestL=l}}
  prog(.27,'Finding the tempo');await anYield();
  /* fine grid: the steady beat (period and phase) that lines up best with the onsets over the whole song */
  const sm=new Float32Array(F1);for(let f=0;f<F1;f++){let s=0;for(let k=-3;k<=3;k++){const g=f+k;if(g>=0&&g<F1)s+=on[g]*Math.exp(-k*k/4.5)}sm[f]=s}
@@ -2491,12 +2492,21 @@ async function analyzeSong(x,prog=()=>{},cancel=()=>false,opt){const sr=AN_SR,du
  /* beats: follow the player's tempo with dynamic programming, seeded by the global period */
  let P=bestL/fr,beats=dpBeats(sm,fr,P,{dur}),ph,grid=0;const mean=b=>{let s=0;for(const t of b)s+=at(t);return s/(b.length||1)};
  /* the steady beat (one period and phase) that lines up best with the onsets over the whole song */
- let best={s:-1e9};const bpm0=60/P;
- for(let b=bpm0*.97;b<=bpm0*1.03;b+=.02){const p=60/b,nb=Math.floor(dur/p);for(let ph=0;ph<p;ph+=.006){let s=0;for(let i=0;i<nb;i++)s+=at(ph+i*p);s/=nb;if(s>best.s)best={s,p,ph}}}
+ const rigid=P=>{let best={s:-1e9};const bpm0=60/P;
+  for(let b=bpm0*.97;b<=bpm0*1.03;b+=.02){const p=60/b,nb=Math.floor(dur/p);for(let ph=0;ph<p;ph+=.006){let s=0;for(let i=0;i<nb;i++)s+=at(ph+i*p);s/=nb;if(s>best.s)best={s,p,ph}}}return best};
+ /* share of the beats that sit on the grid g (k=1) or on it and halfway between (k=2) */
+ const onG=(bt,g,k)=>bt.filter(t=>{const z=k*(t-g.ph)/g.p;return Math.abs(z-Math.round(z))*g.p/k<.04}).length/(bt.length||1);
+ let best=rigid(P);
  /* steady playing: the tracked beats fit one straight line, or the rigid grid catches the onsets about as well as the tracked beats do,
     or most tracked beats sit on the rigid grid or halfway between (club tracks: the tracker can drift onto the off-beat in a breakdown) */
- const st=steadiness(beats),onGrid=beats.filter(t=>{const k=2*(t-best.ph)/best.p;return Math.abs(k-Math.round(k))*best.p/2<.04}).length/(beats.length||1),
-  tempoSteady=st.steady||beats.length<8||best.s>=.9*mean(beats)||onGrid>=.8,maxDev=st.maxDev;
+ const st=steadiness(beats),onGrid=onG(beats,best,2);let tempoSteady=st.steady||beats.length<8||best.s>=.9*mean(beats)||onGrid>=.8,maxDev=st.maxDev;
+ /* no steady beat at the likeliest period: the period itself may be the wrong one. Where every eighth note is played, three eighths repeat as well
+    as two or four do, and a grid of three eighths in 4/4 lands on strong and weak notes in turn, so it never looks steady. The next likeliest
+    periods get their turn before the tempo is called free. One is taken only on clear evidence, which a free tempo cannot give at any period:
+    its rigid grid catches the onsets as well as beats tracked from it do, and those beats sit on that grid */
+ if(!tempoSteady){const alt=[];for(let l=lMin;l<=lMax;l++)if(scv[l]>0&&scv[l]>scv[l-1]&&scv[l]>=scv[l+1]&&Math.abs(l-bestL)>.04*bestL)alt.push(l);alt.sort((a,b)=>scv[b]-scv[a]);
+  for(const l of alt.slice(0,4)){await anYield();if(cancel())return null;const b2=dpBeats(sm,fr,l/fr,{dur});if(b2.length<8)continue;const g=rigid(l/fr);
+   if(g.s>=.9*mean(b2)&&onG(b2,g,1)>=.8){best=g;tempoSteady=true;maxDev=steadiness(b2).maxDev;break}}}
  if(tempoSteady){P=best.p;ph=best.ph;grid=best.s;while(ph-P>-.06)ph-=P;const n=Math.floor((dur-ph)/P)+1;beats=[];for(let i=0;i<n;i++)beats.push(Math.max(0,ph+i*P))}
  else{/* tracked at twice the beat? then every other beat is weak (often empty): track again at half the tempo */
   const med=v=>v.sort((a,b)=>a-b)[v.length>>1]||0,ivs=()=>beats.slice(1).map((b,i)=>b-beats[i]),md=k=>med(beats.filter((_,i)=>(i&1)===k).map(at)),m0=md(0),m1=md(1);
