@@ -143,6 +143,9 @@ legend{font-weight:700;padding:0 6px}
 #xstat{min-height:20px;margin:0;color:var(--ice)}
 .help{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 24px;font-size:14px}
 .help div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #2a2d35}
+dialog#dpal{width:620px;max-width:92vw;padding:0;margin-top:12vh;overflow:hidden}.palw{display:flex;flex-direction:column}#palq{font-size:17px;padding:16px 18px;border:0;border-bottom:1px solid var(--ln);border-radius:0;background:transparent;outline:none}
+#pall{list-style:none;margin:0;padding:6px;max-height:min(420px,56vh);overflow:auto}#pall li[role=option]{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}#pall li[aria-selected]{background:var(--pn2);outline:1px solid var(--acc)}
+.palg{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.55;width:74px;flex:none}.pallb{flex:1}.palh{font-size:12px;opacity:.55;padding:8px 10px 4px}.palf{display:flex;gap:16px;padding:8px 14px;border-top:1px solid var(--ln);font-size:12px;opacity:.6}
 kbd{background:#0d0e12;border:1px solid var(--ln);border-bottom-width:2px;border-radius:5px;padding:0 6px;font:13px Archivo,sans-serif;white-space:nowrap}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#f2efe7;color:#16171b;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
 #toast.on{opacity:1}
@@ -173,7 +176,7 @@ body.rackc .rack .rh{margin-bottom:0}
 .menu{position:fixed;z-index:60;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:6px;display:flex;flex-direction:column;min-width:200px;box-shadow:0 10px 28px rgba(0,0,0,.55)}
 .menu>button{height:36px;padding:0 12px;text-align:left;border:0;background:none;border-radius:6px;font-size:14px}
 .menu>button:hover:not([disabled]),.menu>button:focus-visible{background:#2e3443}
-.menu>button[disabled]{opacity:.4;cursor:default}
+.menu>button[disabled]{opacity:.4;cursor:default}.menu .msep{height:1px;background:var(--ln);margin:4px 2px}
 .menu .sw{display:flex;gap:6px;padding:8px 10px;border-block:1px solid var(--ln);margin:4px 0}
 .menu .sw button{width:22px;height:22px;border-radius:50%;border:2px solid rgba(0,0,0,.4);padding:0}
 .menu .sw button.on{outline:2px solid var(--ink);outline-offset:1px}
@@ -236,17 +239,17 @@ dialog.sheetd{width:1100px;max-width:96vw}
 .lprog .bar{flex:1;height:8px;border-radius:4px;background:#0d0e12;border:1px solid var(--ln);overflow:hidden}
 .lprog .bar i{display:block;height:100%;background:#57d38c}
 .lchord{min-width:5.5em;font-weight:700;color:var(--acc,#7fd1ff);font-size:15px;letter-spacing:.02em}
-dialog.eard{width:560px;max-width:calc(100vw - 40px);position:fixed;inset:120px 20px auto auto;margin:0;z-index:60;max-height:calc(100vh - 140px);overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.55)}.earbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.seg{display:flex;gap:4px}.earsc{font-variant-numeric:tabular-nums;opacity:.85}.earbtns{display:flex;gap:8px;margin:8px 0}.earans{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}.earans .sb.ok{background:#3d8b4f;border-color:#3d8b4f;color:#fff}.earans .sb.no{background:#8b3d3d;border-color:#8b3d3d;color:#fff;opacity:.8}.earfb{min-height:1.4em;font-weight:600}
+dialog.eard{width:560px;max-width:calc(100vw - 40px);position:fixed;inset:120px 20px auto auto;margin:0;z-index:60;max-height:calc(100vh - 140px);overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.55)}.earbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.seg{display:flex;gap:4px}.earsc{font-variant-numeric:tabular-nums;opacity:.85}.earbtns{display:flex;gap:8px;margin:8px 0}.rdstaff{background:#f7f3ea;color:#16181d;border-radius:12px;min-height:150px;display:flex;justify-content:center;align-items:center;margin:10px 0;transition:background .2s}.rdstaff.ok{background:#d9f2df}.rdstaff.dim{opacity:.5}.rdstaff svg{max-width:100%}.rdnames{display:flex;flex-wrap:wrap;gap:6px}.rdnames .sb{min-width:44px}#dread .earbar+.earbar{margin-top:8px}.earans{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}.earans .sb.ok{background:#3d8b4f;border-color:#3d8b4f;color:#fff}.earans .sb.no{background:#8b3d3d;border-color:#8b3d3d;color:#fff;opacity:.8}.earfb{min-height:1.4em;font-weight:600}
 .lyrbar{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px 8px;text-align:center}.lyrbar b{font-size:22px;letter-spacing:.01em;color:#fff}.lyrbar small{font-size:14px;opacity:.55;min-height:1.2em}body.stage .lyrbar b{font-size:34px}body.stage .lyrbar small{font-size:20px}#lyrt{width:100%;box-sizing:border-box;background:var(--pn2);color:var(--ink);border:1px solid var(--ln);border-radius:10px;padding:10px;font:15px/1.6 Archivo,sans-serif;resize:vertical}.lyrrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .gtview{background:#22252d;border-radius:10px;padding:10px;max-height:min(62vh,700px);overflow:auto;min-height:160px}.gtview svg{display:block;max-width:100%}.gtchs{display:flex;flex-wrap:wrap;gap:10px}.gtch{background:none;border:1px solid var(--ln);border-radius:10px;padding:6px 6px 2px;color:var(--ink);cursor:pointer;text-align:center}.gtch:hover{border-color:var(--ice)}.gtch small{display:block;font-size:11px;opacity:.6;margin-bottom:4px}#dgt .dh{gap:10px}#dgt.v-tab .gtonly-chords,#dgt.v-tuner .gtonly-chords,#dgt.v-chords .gtonly-tab,#dgt.v-tuner .gtonly-tab,#dgt.v-tuner .gtnot-tuner{display:none}.gttun{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0}.gttun .big{font-size:64px;font-weight:800;line-height:1}.gttun .big.ok{color:#5fd07a}.gttun .cents{font-variant-numeric:tabular-nums;opacity:.8}.gtmeter{position:relative;width:min(520px,90%);height:34px;border-radius:17px;background:linear-gradient(90deg,#4a2a2a,#2a3a2c 40%,#2f6a3a 50%,#2a3a2c 60%,#4a2a2a)}.gtmeter i{position:absolute;top:3px;bottom:3px;width:4px;margin-left:-2px;background:#fff;border-radius:2px;left:50%;transition:left .08s}.gtmeter::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.5}.gtstr{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.gtstr .sb.on{border-color:#5fd07a;color:#5fd07a}
 .knob.ml .kl::after{content:" \2022";color:var(--ice)}.knob.mlw{outline:2px dashed var(--ice);outline-offset:2px;border-radius:10px}
 dialog#dmet{width:420px}.metg{display:flex;flex-direction:column;gap:12px}.metg .chk{display:flex;gap:8px;align-items:center}.metg input[type=range]{width:100%;accent-color:var(--acc)}
 .stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.stc{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--pn2);border:1px solid var(--ln);border-radius:14px;padding:14px;color:var(--ink);cursor:pointer;min-height:120px}.stc:hover,.stc:focus-visible{border-color:var(--acc)}.stc b{font-size:17px}.stc small{font-size:13px;opacity:.7;line-height:1.4}.stshow{display:flex;gap:8px;align-items:center;margin-top:12px;opacity:.85}
-.exi{margin:0 0 12px;opacity:.8;line-height:1.45}.exc{min-height:170px}.exk{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--acc)}.exm{margin-top:auto;font-size:12px;opacity:.6}.exown{margin-top:16px;padding:12px 14px;border:1px dashed var(--ln);border-radius:12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.exown span{opacity:.75;line-height:1.4}.exob{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+dialog#dhm{width:540px}dialog#dspt{width:460px}.hmf{display:flex;flex-direction:column;gap:10px}.hmf .exi{margin:0}.hmparts{display:flex;gap:16px}.exi{margin:0 0 12px;opacity:.8;line-height:1.45}.exc{min-height:170px}.exk{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--acc)}.exm{margin-top:auto;font-size:12px;opacity:.6}.exown{margin-top:16px;padding:12px 14px;border:1px dashed var(--ln);border-radius:12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.exown span{opacity:.75;line-height:1.4}.exob{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .lead{color:#1b1b1b;font:16px/1.35 Archivo,sans-serif;padding:8px 6px}.lead h1{font-size:26px;margin:4px 0 2px}.lead .meta{opacity:.65;margin-bottom:12px}.lead .dg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}.lead .dg svg{width:84px;height:auto}.lead .lsl{margin:0 0 12px;break-inside:avoid}.lead .lsc{font-weight:700;color:#c2410c;white-space:pre;font-size:15px;min-height:1.2em}.lead .lst{white-space:pre-wrap}.lead .bars{display:grid;grid-template-columns:repeat(4,1fr);border-left:1px solid #999}.lead .bars div{border-right:1px solid #999;padding:6px 8px;font-weight:700;color:#c2410c;min-height:1.6em}
 .cpads{display:flex;gap:12px;align-items:stretch;padding:6px 0 10px;flex-wrap:wrap}.cpk{display:flex;flex-direction:column;gap:6px;justify-content:center}.cpg{display:grid;grid-template-columns:repeat(8,minmax(78px,1fr));gap:8px;flex:1 1 640px}.cpad{background:var(--pn2);border:1px solid var(--ln);border-radius:12px;color:var(--ink);padding:10px 6px;cursor:pointer;touch-action:none;user-select:none;display:flex;flex-direction:column;align-items:center;gap:2px}.cpad b{font-size:18px}.cpad small{opacity:.6;font-size:12px}.cpad.on{background:var(--acc);border-color:var(--acc);color:#fff}.cpad.home{border-color:#6f7b93}
 dialog#dbeat{width:min(900px,calc(100vw - 40px))}.bmbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:6px 0}#dbeat .bmbar input[type=number]{width:64px}#dbeat #bmsw{width:110px}.bmgrid{display:grid;gap:3px;margin:10px 0;background:#1b1d23;padding:8px;border-radius:10px}.bmrow{background:none;border:0;color:var(--mu);text-align:right;padding:0 8px 0 0;font:12px Archivo,sans-serif;cursor:pointer;white-space:nowrap}.bmrow:hover{color:var(--ink)}.bmc{height:22px;border:1px solid var(--ln);border-radius:4px;background:var(--pn2);cursor:pointer;padding:0}.bmc.bt{background:#2a2e38}.bmc.br{margin-left:4px}.bmc.on{background:var(--acc);border-color:var(--acc);opacity:.8}.bmc.ac{background:var(--acc);border-color:#fff}.bmc.so{background:var(--acc);border-color:var(--acc);opacity:.4}.bmc.now{box-shadow:inset 0 0 0 2px var(--ice)}
-dialog#dmo{width:480px}#singb.on{background:#2f8f5b;border-color:#2f8f5b;color:#fff}.singsc{align-self:center;font-variant-numeric:tabular-nums;color:#57d38c;font-weight:600;min-width:9em}.fdroots{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:10px 0}.fdroots .sb{padding:6px 0}.fdtypes{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}.fdroots .sb.on,.fdtypes .sb.on,#dfind .seg .sb.on{background:var(--acc);border-color:var(--acc);color:#fff}.fdinfo{background:var(--pn2);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums}.fdinfo b{font-size:20px}.fdl{display:inline-block;width:84px;opacity:.6;font-size:13px}#fdnotes,#fddeg{white-space:pre}dialog#dsec{width:460px}.secq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}#secn{width:100%;box-sizing:border-box}.lead .lsh{font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:12px;color:#555;margin:16px 0 4px}
+dialog#dmo{width:480px}#singb.on{background:#2f8f5b;border-color:#2f8f5b;color:#fff}.singsc{align-self:center;font-variant-numeric:tabular-nums;color:#57d38c;font-weight:600;min-width:9em}.fdroots{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:10px 0}.fdroots .sb{padding:6px 0}.fdtypes{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}.fdroots .sb.on,.fdtypes .sb.on,#dfind .seg .sb.on{background:var(--acc);border-color:var(--acc);color:#fff}.fdinfo{background:var(--pn2);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums}.fdinfo b{font-size:20px}.fdl{display:inline-block;width:84px;opacity:.6;font-size:13px}#fdnotes,#fddeg{white-space:pre}dialog#dsec{width:460px}.secq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}#secn{width:100%;box-sizing:border-box}.secarr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--ln)}.secarr span{width:100%;font-size:12px;opacity:.6}.lead .lsh{font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:12px;color:#555;margin:16px 0 4px}
 .lprog .lpt{white-space:nowrap;font-size:13px}
 #sgwork .lprog{margin:6px 0 10px}#sgbar{width:0;transition:width .2s}
 .sgsum{font-size:16px;font-weight:600;margin:0 0 10px}
@@ -274,6 +277,7 @@ body.stage .arr,body.stage .rack .groups,body.stage #rackt{display:none}
 body.stage .keys{height:clamp(180px,38vh,380px)}
 body.stage .slot{height:46px;font-size:15px;max-width:190px}
 body.stage .kb{flex:1 1 auto}
+@media(max-width:1320px){.num .nl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 @media(max-width:1640px){.brand{display:none}.slot{max-width:112px}.top{gap:6px}}
 @media(max-width:1420px){.slot{max-width:96px;padding:0 8px 0 5px}.live select{max-width:96px}.live{gap:6px 10px}}
 </style>
@@ -288,8 +292,8 @@ body.stage .kb{flex:1 1 auto}
     <button class="tb" id="rec" title="Record (Shift+Enter)" aria-label="Record"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg></button>
   </div>
   <div class="lcd" aria-live="off"><b id="pos">1.1.1</b><span id="clock">0:00.0</span><button id="spdt" class="spdt" hidden title="Practice speed (Alt+Up and Alt+Down). Click for normal speed."></button></div>
-  <div class="num"><label for="bpm">BPM</label> <input id="bpm" type="number" min="30" max="300" step="any" value="96"><button class="tap" id="tap" title="Tap tempo: click in time with the beat">Tap</button></div>
-  <label class="num">Time <select id="sig"><option value="4">4/4</option><option value="3">3/4</option><option value="5">5/4</option><option value="6">6/4</option><option value="7">7/4</option></select></label>
+  <div class="num"><label for="bpm" class="nl">BPM</label> <input id="bpm" type="number" min="30" max="300" step="any" value="96"><button class="tap" id="tap" title="Tap tempo: click in time with the beat">Tap</button></div>
+  <label class="num"><span class="nl">Time</span> <select id="sig"><option value="4">4/4</option><option value="3">3/4</option><option value="5">5/4</option><option value="6">6/4</option><option value="7">7/4</option></select></label>
   <div class="grp-t">
     <button class="tb" id="metro" title="Metronome (right-click for its sound, volume and subdivisions)" aria-label="Metronome"><svg viewBox="0 0 24 24"><path d="M9 3h6l4 18H5zm1.6 2L7.5 19h9l-1.2-5.4-3.6 3.2-1.3-1.5 4.4-3.9L13.4 5z"/></svg></button>
     <button class="tb" id="cin" title="Count-in: one bar of clicks before recording" aria-label="Count-in"><svg viewBox="0 0 24 24"><circle cx="4" cy="12" r="2.8"/><circle cx="10" cy="12" r="1.9"/><circle cx="15.5" cy="12" r="1.9"/><circle cx="21" cy="12" r="1.9"/></svg></button>
@@ -304,6 +308,7 @@ body.stage .kb{flex:1 1 auto}
   <canvas id="meter" width="180" height="60" aria-label="Output level"></canvas>
   <button class="tb" id="audb" title="Audio and MIDI settings (Ctrl+,)" aria-label="Audio and MIDI settings"><svg viewBox="0 0 24 24"><path d="M5 3h2v6h2v2H3V9h2zm0 10h2v8H5zm6-10h2v10h2v2H9v-2h2zm0 14h2v4h-2zm6-14h2v2h2v2h-6V5h2zm0 6h2v12h-2z"/></svg></button>
   <button class="tb lrn" id="learnb" title="Lessons: learn to play, step by step">Learn</button>
+  <button class="tb" id="palb" title="Find a command (Ctrl+K)" aria-label="Find a command"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg></button>
   <button class="tb" id="helpb" title="Shortcuts and help" aria-label="Help"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1 15v2h2v-2zm1-12a4 4 0 0 0-4 4h2a2 2 0 1 1 3 1.7c-1.2.7-2 1.6-2 3.3h2c0-1 .4-1.4 1.1-1.9A4 4 0 0 0 12 5z"/></svg></button>
   <button class="tb pri" id="expb">Export</button>
 </header>
@@ -469,6 +474,35 @@ body.stage .kb{flex:1 1 auto}
     <button class="tb" id="mettry">Hear one bar</button>
   </div>
 </dialog>
+<dialog id="dpal" aria-label="Find a command">
+  <div class="palw"><input id="palq" type="search" placeholder="Type what you want to do: export, transpose, metronome…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="pall" aria-autocomplete="list">
+  <ul id="pall" role="listbox" aria-label="Commands"></ul><div class="palf"><span><kbd>↑</kbd> <kbd>↓</kbd> choose</span><span><kbd>Enter</kbd> run</span><span><kbd>Esc</kbd> close</span></div></div>
+</dialog>
+<dialog id="dhm" aria-labelledby="hmh">
+  <div class="dh"><h2 id="hmh">Add chords and a band to my tune</h2><button class="sb" data-close>Cancel</button></div>
+  <form class="db hmf" id="hmform">
+    <p class="exi">Keystage finds the key of your tune, chooses chords that fit its notes, and writes chords, bass and drums under it in the style you pick.</p>
+    <label class="f">Tune <select id="hmtr"></select></label>
+    <label class="f">Key <select id="hmkey"></select></label>
+    <label class="f">Style <select id="hmsty"></select></label>
+    <label class="f">Chords <select id="hmper"><option value="1">One a bar</option><option value="2">Up to two a bar</option></select></label>
+    <div class="hmparts" role="group" aria-label="Parts"><label class="chk"><input type="checkbox" id="hm-chords" checked> Chords</label><label class="chk"><input type="checkbox" id="hm-bass" checked> Bass</label><label class="chk"><input type="checkbox" id="hm-drums" checked> Drums</label></div>
+    <label class="chk"><input type="checkbox" id="hmplay" checked> Play it when it is ready</label>
+    <p class="note">The new tracks are called Band chords, Band bass and Band drums; doing this again replaces them. Your tune is not changed.</p>
+    <div class="lyrrow"><span class="sp"></span><button class="tb pri" type="submit">Add the band</button></div>
+  </form>
+</dialog>
+<dialog id="dspt" aria-labelledby="spth">
+  <div class="dh"><h2 id="spth">Speed trainer</h2><button class="sb" data-close>Cancel</button></div>
+  <form class="db hmf" id="sptform">
+    <p class="exi">Practise <b id="sptrng"></b> slowly, and Keystage speeds it up a little every few times round, until you are playing it at full speed. Recordings keep their pitch.</p>
+    <label class="f">Start at <select id="sptfrom"></select></label>
+    <label class="f">Speed up every <select id="sptev"><option value="1">time round</option><option value="2">2 times round</option><option value="3">3 times round</option><option value="4">4 times round</option></select></label>
+    <label class="f">Up to <select id="sptto"></select></label>
+    <p class="note" id="sptsum"></p>
+    <div class="lyrrow"><span class="sp"></span><button class="tb pri" type="submit">Start</button></div>
+  </form>
+</dialog>
 <dialog id="dstart" class="wide" aria-labelledby="sth">
   <div class="dh"><h2 id="sth">What would you like to do?</h2><button class="sb" data-close>Just play</button></div>
   <div class="db">
@@ -479,7 +513,7 @@ body.stage .kb{flex:1 1 auto}
       <button class="stc" data-st="examples"><b>Example songs</b><small>Four original songs with a full band, chords and words: a ballad, pop, folk-pop and dark electronic.</small></button>
       <button class="stc" data-st="compose"><b>Make a song for me</b><small>Pick a style and a mood; Keystage writes drums, bass, chords and a tune you can change.</small></button>
       <button class="stc" data-st="guitar"><b>Guitar</b><small>Tab for any track, chord shapes, a strummed guitar part and a tuner.</small></button>
-      <button class="stc" data-st="ear"><b>Train your ear</b><small>Name intervals and chords, and play tunes back after hearing them.</small></button>
+      <button class="stc" data-st="ear"><b>Train your ear and eyes</b><small>Name intervals and chords, play tunes back, and read notes on the staff.</small></button>
       <button class="stc" data-st="open"><b>Open a song</b><small>A Keystage song, or a MIDI file.</small></button>
       <button class="stc" data-st="new"><b>Start a new song</b><small>An empty song with a piano track, ready to record.</small></button>
     </div>
@@ -540,7 +574,19 @@ body.stage .kb{flex:1 1 auto}
 <dialog id="dsec" aria-labelledby="sech">
   <div class="dh"><h2 id="sech">New section</h2><button class="sb" data-close>Cancel</button></div>
   <form class="db" id="secf"><div class="secq" id="secq"><button type="button" class="sb" data-sn="Intro">Intro</button><button type="button" class="sb" data-sn="Verse">Verse</button><button type="button" class="sb" data-sn="Pre-chorus">Pre-chorus</button><button type="button" class="sb" data-sn="Chorus">Chorus</button><button type="button" class="sb" data-sn="Bridge">Bridge</button><button type="button" class="sb" data-sn="Solo">Solo</button><button type="button" class="sb" data-sn="Outro">Outro</button></div>
-    <label class="f">Or type a name <input id="secn" maxlength="30" autocomplete="off"></label><div class="lyrrow"><button type="button" class="tb" id="secdel" hidden>Remove section</button><span class="sp"></span><button class="tb pri" type="submit">OK</button></div></form>
+    <label class="f">Or type a name <input id="secn" maxlength="30" autocomplete="off"></label><div class="secarr" id="secarr" hidden><span>Arrange with its music</span><button type="button" class="sb" data-sa="dup">Repeat it</button><button type="button" class="sb" data-sa="up">Move earlier</button><button type="button" class="sb" data-sa="down">Move later</button><button type="button" class="sb" data-sa="del">Delete it</button></div><div class="lyrrow"><button type="button" class="tb" id="secdel" hidden>Remove section</button><span class="sp"></span><button class="tb pri" type="submit">OK</button></div></form>
+</dialog>
+<dialog id="dread" class="eard" aria-labelledby="rdh">
+  <div class="dh"><h2 id="rdh">Read music</h2><button class="sb" data-close>Close</button></div>
+  <div class="db">
+    <div class="earbar"><div class="seg" role="group" aria-label="Clef"><button class="sb" data-rc="treble">Treble clef</button><button class="sb" data-rc="bass">Bass clef</button><button class="sb" data-rc="both">Both</button></div>
+      <div class="seg" role="group" aria-label="Mode"><button class="sb" data-rm="practice">Practice</button><button class="sb" data-rm="timed">One-minute challenge</button></div></div>
+    <div class="earbar"><label class="st">Level <select id="rdlv"></select></label><label class="chk"><input type="checkbox" id="rdany"> Any octave counts</label><span class="sp"></span><span class="earsc" id="rdsc"></span></div>
+    <div class="rdstaff" id="rdstaff"></div>
+    <p class="earfb" id="rdfb" aria-live="polite"></p>
+    <div class="rdnames" id="rdnames" role="group" aria-label="Or name the note"></div>
+    <div class="earbtns"><button class="tb pri" id="rdgo" hidden>Start</button><button class="tb" id="rdnext">Skip</button></div>
+  </div>
 </dialog>
 <dialog id="dear" class="eard" aria-labelledby="earh">
   <div class="dh"><h2 id="earh">Ear training</h2><button class="sb" data-close>Close</button></div>
@@ -548,7 +594,7 @@ body.stage .kb{flex:1 1 auto}
     <div class="earbar"><div class="seg" role="group" aria-label="Exercise"><button class="sb" data-em="int">Intervals</button><button class="sb" data-em="chd">Chords</button><button class="sb" data-em="mel">Play it back</button></div>
       <label class="st">Level <select id="earlv"><option value="0">Easy</option><option value="1">Medium</option><option value="2">Hard</option></select></label><span class="sp"></span><span class="earsc" id="earsc"></span></div>
     <p class="note" id="earq"></p>
-    <div class="earbtns"><button class="tb pri" id="earplay">Play again</button><button class="tb" id="earnext">Next</button></div>
+    <div class="earbtns"><button class="tb pri" id="earplay">Play again</button><button class="tb" id="earnext">Next</button><span class="sp"></span><button class="tb" id="ear2read" title="Notes on the staff: play what you see">Read music…</button></div>
     <div class="earans" id="earans"></div>
     <p class="earfb" id="earfb" aria-live="polite"></p>
   </div>
@@ -640,7 +686,9 @@ body.stage .kb{flex:1 1 auto}
       <div><span>Duplicate selection</span><kbd>Ctrl+D</kbd></div>
       <div><span>Copy / cut / paste notes (at the playhead)</span><kbd>Ctrl+C / X / V</kbd></div>
       <div><span>Move selection a semitone / an octave</span><kbd>Ctrl+↑↓ / Ctrl+Shift+↑↓</kbd></div>
+      <div><span>Find any command by name</span><kbd>Ctrl+K</kbd></div>
       <div><span>Compose a song sketch</span><kbd>Ctrl+G</kbd></div>
+      <div><span>Add chords and a band to my tune</span><kbd>Ctrl+Shift+H</kbd></div>
       <div><span>Quick sounds / keep the current sound there</span><kbd>F2–F9 / Shift+F2–F9</kbd></div>
       <div><span>Previous / next sound</span><kbd>Page Up / Page Down</kbd></div>
       <div><span>Start / stop the backing band</span><kbd>`</kbd></div>

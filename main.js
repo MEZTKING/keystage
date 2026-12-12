@@ -220,7 +220,7 @@ function buildMenu() {
   const recent = prefs.recent.length
     ? [...prefs.recent.map(p => ({ label: p.replace(/&/g, '&&'), click: () => openRecent(p) })), { type: 'separator' }, { label: 'Clear recent', click: () => { prefs.recent = []; savePrefs(); app.clearRecentDocuments(); buildMenu(); } }]
     : [{ label: 'No recent songs', enabled: false }];
-  const view = [item('Stage view', 'stage', 'CmdOrCtrl+L'), item('Sheet music', 'sheet', 'CmdOrCtrl+Shift+M'), item('Song sheet (chords and lyrics)', 'songsheet'), item('Mixer', 'mixer', 'CmdOrCtrl+M'), item('Falling notes', 'fall'), item('Guitar tab and chords', 'guitar', 'CmdOrCtrl+Shift+G'), item('Tuner', 'tuner'), { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }];
+  const view = [item('Stage view', 'stage', 'CmdOrCtrl+L'), item('Sheet music', 'sheet', 'CmdOrCtrl+Shift+M'), item('Song sheet (chords and lyrics)', 'songsheet'), item('Mixer', 'mixer', 'CmdOrCtrl+M'), item('Falling notes', 'fall'), item('Guitar tab and chords', 'guitar', 'CmdOrCtrl+Shift+G'), item('Tuner', 'tuner'), { type: 'separator' }, item('Find a command…', 'palette', 'CmdOrCtrl+K'), { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }];
   if (!app.isPackaged) view.push({ type: 'separator' }, { role: 'toggleDevTools' });
   const tpl = [
     { label: '&File', submenu: [
@@ -264,10 +264,17 @@ function buildMenu() {
       { type: 'separator' },
       item('Insert an empty bar at the playhead', 'insertbar'),
       item('Repeat the looped bars (or the bar at the playhead)', 'dupbars'),
-      item('Delete the looped bars (or the bar at the playhead)', 'delbars')
+      item('Delete the looped bars (or the bar at the playhead)', 'delbars'),
+      { label: 'Section at the playhead', submenu: [
+        item('Repeat it', 'secdup'),
+        item('Move it earlier', 'secup'),
+        item('Move it later', 'secdown'),
+        item('Delete it with its music', 'secdel')
+      ] }
     ] },
     { label: '&Track', submenu: [
       item('Compose…', 'compose', 'CmdOrCtrl+G'),
+      item('Add chords and a band to my tune…', 'harmonize', 'CmdOrCtrl+Shift+H'),
       item('Add track', 'addtrack'),
       item('Add vocal track', 'addvocal'),
       item('Duplicate track', 'duptrack'),
@@ -309,7 +316,9 @@ function buildMenu() {
       { label: 'Practice speed', submenu: [
         item('Slower', 'spd-down', 'Alt+Down'),
         item('Faster', 'spd-up', 'Alt+Up'),
-        item('Normal speed', 'spd-1')
+        item('Normal speed', 'spd-1'),
+        { type: 'separator' },
+        item('Speed trainer…', 'spdtrain')
       ] },
       { type: 'separator' },
       item('Start / stop backing band', 'band', '`'),
@@ -328,6 +337,7 @@ function buildMenu() {
       item('Start screen…', 'start'),
       item('Learn to play…', 'learn'),
       item('Ear training…', 'ear'),
+      item('Read music trainer…', 'readmusic'),
       item('Chord and scale finder…', 'finder'),
       item('Keyboard shortcuts', 'help', 'F1'),
       { type: 'separator' },

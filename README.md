@@ -27,6 +27,22 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, Musi
   (the General MIDI set, from MuseScore General). Find them under Real instruments, by family, or
   with the search box. MIDI files open with each track on its own instrument. Compose has Rock band,
   Acoustic, Jazz, Funk and Orchestral styles played on them.
+* **Find a command**: press Ctrl+K (or the magnifier at the top) and type what you want to do, such as
+  "export", "transpose" or "metronome". Every menu command is there with its shortcut, and the ones
+  you use most come first. In the web version, which has no menu bar, this is the quickest way round.
+* **Add chords and a band to my tune**: Track → Add chords and a band to my tune (Ctrl+Shift+H). Play
+  or write a melody, and Keystage finds its key, chooses chords that fit its notes (one or two a bar)
+  and writes chords, bass and drums under it in any of the backing-band styles. Your tune is not changed.
+* **Arrange by section**: right-click a section on the ruler, or use Edit → Section at the playhead, to
+  repeat it, move it earlier or later, or delete it. Everything in it moves together: notes on every
+  track, chords, words, recordings and volume lines.
+* **Read music trainer**: Help → Read music trainer, or from Ear training. A note appears on the treble
+  or bass staff and you play it on the keyboard (or click its name). Four levels, from the notes around
+  middle C to ledger lines and sharps and flats, an untimed practice mode and a one-minute challenge
+  with your best scores kept.
+* **Speed trainer**: Transport → Practice speed → Speed trainer. The loop starts slow (say 70%) and gets
+  a little faster every time or every few times round, right at the loop point, until you reach the
+  real tempo. Recordings keep their pitch.
 * **Example songs**: File → Example songs, or the start screen. Four original songs written for
   Keystage, each with a full band arranged in its style, chords, words and sections: Paper Lanterns
   (piano ballad), Satellite Summer (upbeat pop), Harbor Road (acoustic folk-pop) and Glass City (dark
@@ -106,10 +122,10 @@ piano roll, effects, a song-sketch generator, and export to WAV, MP3, MIDI, Musi
 
 ## Install
 
-* **Keystage-Setup-1.8.0.exe**: installs for your user only (no admin rights needed), adds
+* **Keystage-Setup-1.9.0.exe**: installs for your user only (no admin rights needed), adds
   Start-menu and desktop shortcuts, and makes `.ksproj` songs open in Keystage when double-clicked.
   Uninstall from *Settings → Apps*. Your songs and settings are kept.
-* **Keystage-1.8.0-portable.exe**: runs without installing. Handy on a USB stick.
+* **Keystage-1.9.0-portable.exe**: runs without installing. Handy on a USB stick.
 
 The app isn't code-signed, so Windows SmartScreen may say "Windows protected your PC".
 Click **More info → Run anyway**. This happens once.
@@ -129,11 +145,11 @@ Needs Node.js 20 or newer.
 ```
 npm install
 npm start          # run from source
-npm run dist       # builds dist\Keystage-Setup-1.8.0.exe and the portable exe
+npm run dist       # builds dist\Keystage-Setup-1.9.0.exe and the portable exe
 ```
 
 The `build/installer.nsi` script is an alternative installer that `makensis` can compile on
-Linux (`cd build && makensis -DVERSION=1.8.0 installer.nsi`) after
+Linux (`cd build && makensis -DVERSION=1.9.0 installer.nsi`) after
 `npx electron-builder --win portable` has produced `dist/win-unpacked`.
 
 ## Project layout
